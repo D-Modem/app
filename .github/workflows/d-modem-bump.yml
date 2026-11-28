@@ -51,9 +51,12 @@ jobs:
             exit 1
           fi
 
+      # main as it is now, not the commit the event names: a run that waited for the one before it
+      # (concurrency) builds on the main that the earlier run merged into, and does not conflict with it
       - uses: actions/checkout@v6
         with:
           token: ${{ secrets.DMODEM_BUMP_TOKEN }}
+          ref: main
           fetch-depth: 0
 
       # only the D-Modem submodule (proot stays where it is)
