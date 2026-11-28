@@ -209,14 +209,16 @@ val buildHostSsh = tasks.register<Exec>("buildHostSsh") {
 // A new SDK in a test's @Config: add its jar here. Robolectric's DefaultSdkProvider gives the version
 // for its release (libs.versions.toml): "<Android version>-robolectric-<build>-i<instrumentation>".
 // -ProbolectricRepoUrl=<a Maven mirror>: Robolectric downloads them itself from that mirror instead.
-val robolectricJars = configurations.create("robolectricJars") {
-    isTransitive = false
-    isCanBeConsumed = false
-}
-dependencies {
+// (one configuration for each jar: in one configuration, Gradle keeps only the highest version of a module)
+val robolectricJars = mapOf(
     // SDK 28 (Android 9) and SDK 35 (Android 15), Robolectric 4.17's jars
-    robolectricJars("org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7")
-    robolectricJars("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
+    28 to "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+    35 to "org.robolectric:android-all-instrumented:15-robolectric-13954326-i7",
+).map { (sdk, jar) ->
+    configurations.create("robolectricJarsSdk$sdk") {
+        isTransitive = false
+        isCanBeConsumed = false
+    }.also { dependencies.add(it.name, jar) }
 }
 val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars")
 val syncRobolectricJars = tasks.register<Sync>("syncRobolectricJars") {
