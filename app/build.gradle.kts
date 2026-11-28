@@ -201,10 +201,39 @@ val buildHostSsh = tasks.register<Exec>("buildHostSsh") {
     )
 }
 
-// Robolectric fetches its Android framework jars itself: -ProbolectricRepoUrl=<a Maven mirror> to fetch them elsewhere
+// Robolectric's Android framework jars (android-all-instrumented, about 200 MB each), one for each SDK
+// that a test's @Config names (app/src/test). Gradle downloads them, with its retries and its cache
+// (CI's setup-gradle keeps the cache). Robolectric then runs offline from their directory.
+// Without this, Robolectric downloads them itself during the tests, and Maven Central's rate limit
+// (HTTP 429) makes each Robolectric test fail.
+// A new SDK in a test's @Config: add its jar here. Robolectric's DefaultSdkProvider gives the version
+// for its release (libs.versions.toml): "<Android version>-robolectric-<build>-i<instrumentation>".
+// -ProbolectricRepoUrl=<a Maven mirror>: Robolectric downloads them itself from that mirror instead.
+// (one configuration for each jar: in one configuration, Gradle keeps only the highest version of a module)
+val robolectricJars = mapOf(
+    // SDK 28 (Android 9) and SDK 35 (Android 15), Robolectric 4.17's jars
+    28 to "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+    35 to "org.robolectric:android-all-instrumented:15-robolectric-13954326-i7",
+).map { (sdk, jar) ->
+    configurations.create("robolectricJarsSdk$sdk") {
+        isTransitive = false
+        isCanBeConsumed = false
+    }.also { dependencies.add(it.name, jar) }
+}
+val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars")
+val syncRobolectricJars = tasks.register<Sync>("syncRobolectricJars") {
+    description = "Copies Robolectric's Android framework jars to one directory, for its offline mode"
+    from(robolectricJars)
+    into(robolectricJarsDir)
+}
+val robolectricRepoUrl = providers.gradleProperty("robolectricRepoUrl").orNull
 tasks.withType<Test>().configureEach {
-    providers.gradleProperty("robolectricRepoUrl").orNull?.let {
-        systemProperty("robolectric.dependency.repo.url", it)
+    if (robolectricRepoUrl != null) {
+        systemProperty("robolectric.dependency.repo.url", robolectricRepoUrl)
+    } else {
+        dependsOn(syncRobolectricJars)
+        systemProperty("robolectric.offline", "true")
+        systemProperty("robolectric.dependency.dir", robolectricJarsDir.get().asFile.path)
     }
     // the SSH client's JNI library built for the host (native-ssh), for the SSH tests
     dependsOn(buildHostSsh)
