@@ -23,6 +23,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Google's mirror of Maven Central, which Gradle tries first (settings.gradle.kts): Maven Central's
+  # rate limit (HTTP 429) refuses downloads from the runners
+  MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
 jobs:
   engine:
     runs-on: macos-latest
