@@ -12,7 +12,12 @@
 #   pull request is tried with).
 #
 # Packages: apt's downloads are cached (.github/actions/apt), keyed on
-# the runner image and the package list.
+# the runner image and the package list. The Android SDK packages that
+# the image does not have (CMake, the emulator's system image) are cached
+# the same way (.github/actions/android-sdk). Robolectric's Android
+# framework jars have their own cache entry, keyed on their versions
+# (app/build.gradle.kts), so the unit tests do not download them from
+# Maven Central.
 #
 # D-Modem is a public submodule: the checkout needs no token.
 #
@@ -77,12 +82,26 @@ jobs:
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          # (Robolectric's jars: their own cache, below)
+          gradle-home-cache-excludes: caches/modules-2/files-2.1/org.robolectric
+
+      # Robolectric's Android framework jars (about 200 MB each, app/build.gradle.kts), in Gradle's
+      # cache: their own cache entry, keyed on their versions, so a run does not download them
+      # from Maven Central (its rate limit, HTTP 429)
+      - name: Robolectric's jars, key
+        id: robolectric
+        run: echo "key=robolectric-$(grep -h 'android-all-instrumented:' app/build.gradle.kts | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: robolectric-restore
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.gradle/caches/modules-2/files-2.1/org.robolectric
+          key: ${{ steps.robolectric.outputs.key }}
 
       - name: SDK packages
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" "platforms;android-37.0"
+        uses: ./.github/actions/android-sdk
+        with:
+          packages: ndk;${{ env.NDK_VERSION }} cmake;${{ env.CMAKE_VERSION }} platforms;android-37.0
 
       - name: OpenSSH, PuTTY, mksh (the interop tests), gawk (proot's build)
         uses: ./.github/actions/apt
@@ -108,6 +127,20 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      # (saved also when a test fails: the jars that Gradle downloaded are good)
+      - name: Robolectric's jars, downloaded
+        id: robolectric-got
+        if: ${{ !cancelled() && steps.robolectric-restore.outputs.cache-hit != 'true' }}
+        run: |
+          d=~/.gradle/caches/modules-2/files-2.1/org.robolectric/android-all-instrumented
+          [ "$(find "$d" -name '*.jar' 2>/dev/null | wc -l)" -ge 2 ] && echo "save=true" >> "$GITHUB_OUTPUT" || true
+      - if: ${{ !cancelled() && steps.robolectric-got.outputs.save == 'true' }}
+        uses: actions/cache/save@v5
+        continue-on-error: true
+        with:
+          path: ~/.gradle/caches/modules-2/files-2.1/org.robolectric
+          key: ${{ steps.robolectric.outputs.key }}
 
       - name: The APK's signer
         if: ${{ !cancelled() && hashFiles('app/build/outputs/apk/debug/app-debug.apk') != '' }}
@@ -153,10 +186,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
 
       - name: SDK packages
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" "platforms;android-37.0"
+        uses: ./.github/actions/android-sdk
+        with:
+          packages: ndk;${{ env.NDK_VERSION }} cmake;${{ env.CMAKE_VERSION }} platforms;android-37.0
 
       - name: gawk (proot's build)
         uses: ./.github/actions/apt
@@ -294,10 +326,10 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: SDK packages
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" "platforms;android-37.0"
+        uses: ./.github/actions/android-sdk
+        with:
+          # (the emulator's system image too: the emulator runner finds it installed)
+          packages: ndk;${{ env.NDK_VERSION }} cmake;${{ env.CMAKE_VERSION }} platforms;android-37.0 system-images;android-35;google_apis;x86_64
 
       - name: Instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
