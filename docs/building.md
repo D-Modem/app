@@ -78,8 +78,8 @@ CI (`.github/workflows/android.yml`) runs all three, and that check.
 D-Modem. It starts when the main branch of D-Modem changes, each day, or
 when you start it manually. It opens a pull request
 that moves the submodule, with the AT command reference in the assets of the
-app (`tools/at_reference.py`). The pull request is set to merge when CI
-passes. The workflow needs a `DMODEM_BUMP_TOKEN` secret (its header gives
+app (`tools/at_reference.py`). The workflow does not merge the pull
+request: a person reviews it and merges it when CI passes. The workflow needs a `DMODEM_BUMP_TOKEN` secret (its header gives
 the necessary permissions).
 
 The signing keys come from the environment: `ANDROID_KEYSTORE_FILE` (a PKCS12
