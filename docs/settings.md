@@ -17,6 +17,7 @@ This page lists each setting that the apps keep, from their code. [The app, scre
 | `sipPort` | `sip_port` | number | `5060` | The local SIP port. |
 | `listen` | `listen` | on/off | `false` | Register, and answer calls (RING on the DTE, ATA or ATS0=n). |
 | `t38` | `t38` | on/off | `true` | Fax calls may go over to T.38. |
+| `acceptFrom` | `sip_accept_from` | text | (empty) | The hosts that can call the modem, in addition to the registrar: addresses, networks (with /prefix) and host names, apart by commas; "any" for all the hosts (empty: only the registrar's addresses when it registers, all the hosts when it is anonymous). |
 | `country` | `country` | text | (empty) | The modem's country by name (empty: USA). |
 | `initCommands` | `init_commands` | text | `ATX3` | AT commands sent to the modem each time it starts (empty: none). |
 | `logLevel` | `log_level` | number | `0` | The modem's log level (0 errors .. 5), SIP's (0 none .. 4 the SIP messages). |
@@ -57,6 +58,7 @@ The app keeps the secrets (the keys that end in `_sealed`) encrypted with AES-GC
 | `sipPort` |  | number | `5060` | The local SIP port. |
 | `listen` |  | on/off | `false` | Register and take calls (on Wi-Fi: take the other phone's). |
 | `t38` |  | on/off | `true` | Fax calls may go over to T.38. |
+| `acceptFrom` |  | text | (empty) | The hosts that can call, in addition to the registrar: addresses, networks (with /prefix) and host names, apart by commas; "any" for all the hosts (empty: only the registrar's addresses when it registers, all the hosts when it is anonymous). |
 | `country` |  | text | (empty) | The modem's country (empty: USA). |
 | `initCommands` |  | text | `ATX3` | AT commands sent each time it starts (SIP has no dial tone: ATX3). |
 | `logLevel` |  | number | `0` | The modem's log level (0 errors .. 5), SIP's (0 none .. 4 the SIP messages). |

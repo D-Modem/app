@@ -180,6 +180,8 @@ void Engine::run(Config cfg, int dte_fd, StatusFn status, ExitFn done,
 	sc.record = nullptr;
 	sc.t38 = cfg.t38;
 	sc.dns = cfg.dns.empty() ? nullptr : cfg.dns.c_str();
+	/* (never NULL: the app's setting, not $SIP_ACCEPT_FROM) */
+	sc.accept_from = cfg.accept_from.c_str();
 	sc.log_level = cfg.sip_log_level;
 
 	/* the status, as the engine's */

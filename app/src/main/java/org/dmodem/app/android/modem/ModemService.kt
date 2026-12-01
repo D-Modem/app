@@ -267,6 +267,7 @@ class ModemService : Service() {
             t38 = settings.t38,
             dns = lp?.dnsServers.orEmpty().filter { !(it is Inet6Address && it.isLinkLocalAddress) }
                 .mapNotNull { it.hostAddress },
+            acceptFrom = settings.acceptFrom,
             country = settings.country,
             dataFile = File(filesDir, DATA_FILE).path,
             logLevel = settings.logLevel,

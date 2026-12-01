@@ -157,6 +157,8 @@ pid_t start_dmodemd(const char *path, int *pty)
 		setenv("SIP_LOGIN", login, 1);
 		setenv("SIP_PORT", port, 1);
 		setenv("SIP_LOG_LEVEL", "1", 1);
+		/* (the engine calls from here: no registrar answers it) */
+		setenv("SIP_ACCEPT_FROM", "127.0.0.1", 1);
 		dup2(err[1], 2);
 		close(err[0]);
 		execl(path, path, "-n", "-L", "dmodem71", (char *)nullptr);
