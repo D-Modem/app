@@ -55,6 +55,10 @@ env:
   NDK_VERSION: "29.0.14206865"
   CMAKE_VERSION: "3.31.6"
 
+# The jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   docs:
     runs-on: ubuntu-24.04
