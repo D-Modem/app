@@ -17,7 +17,7 @@ class CountryTonesSourceTest {
     @Test
     fun theTableIsD_ModemREs() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "tools/country_tones.py").exists() } ?: return
-        if (!File(root, "external/d-modem-re/dsp/tones.cpp").exists()) return
+        if (!File(root, "external/D-Modem/dsp/tones.cpp").exists()) return
         val p = runCatching { ProcessBuilder("python3", "tools/country_tones.py").directory(root).start() }.getOrNull() ?: return
         val out = p.inputStream.readBytes().decodeToString()
         p.waitFor(60, TimeUnit.SECONDS)

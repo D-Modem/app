@@ -4,7 +4,7 @@
 is `docs/at_commands.pdf` in [D-Modem/D-Modem](https://github.com/D-Modem/D-Modem),
 built from `docs/at/at_commands.tex` (`docs/at/build.sh`). This copy is
 from its main at add5d21. `tools/at_reference.py` copies it from the D-Modem submodule
-(`external/d-modem-re`). The D-Modem bump workflow runs this script with each
+(`external/D-Modem`). The D-Modem bump workflow runs this script with each
 bump. The docs job of CI fails if this copy is not the same as the copy in the
 submodule.
 
