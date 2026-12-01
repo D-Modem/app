@@ -52,6 +52,8 @@ fun BridgeSection() {
     val context = LocalContext.current
     val store = remember { BridgeSettingsStore(context.applicationContext) }
     val current by store.settings.collectAsStateWithLifecycle(initialValue = null)
+    // (a TCP bridge left on with no password by an earlier version: a random one set, to show below)
+    LaunchedEffect(Unit) { store.ensureTcpPassword() }
     val s = current ?: return
     /** [f] applied to the stored settings, the internet host's service brought in line with them */
     fun change(f: (BridgeSettings) -> BridgeSettings) {
@@ -111,13 +113,14 @@ fun BridgeSection() {
             Toggle("Other devices on the network can connect", s.tcpAnyAddress) { v -> change { it.copy(tcpAnyAddress = v) } }
             if (s.tcpAnyAddress) {
                 Text(
-                    "Anyone on the same network can then dial out on your SIP account: set a password." +
+                    "Anyone on the same network who knows the password can then dial out on your SIP account: use a strong password." +
                         addresses().takeIf { it.isNotEmpty() }?.let { "\nThis phone: " + it.joinToString(", ") { a -> "$a:${s.tcpPort}" } }.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (s.tcpPassword.isEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Applied("Password (empty: none)", s.tcpPassword, password = true) { v -> change { it.copy(tcpPassword = v) } }
+            // (shown, not hidden: a client must type it; cleared, a new random one is set)
+            Applied("Password (clients type it first; empty: a new random one)", s.tcpPassword) { v -> change { it.copy(tcpPassword = v) } }
         }
 
         // Bluetooth

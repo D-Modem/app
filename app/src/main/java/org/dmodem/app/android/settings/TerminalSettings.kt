@@ -73,6 +73,8 @@ data class TerminalSettings(
     val addLineFeeds: Boolean = false,
     val sevenBit: Boolean = false,
     val wrapLines: Boolean = true,
+    /** the remote may put text on the clipboard (OSC 52) with no question (else the user is asked each time) */
+    val clipboardWrites: Boolean = false,
 ) {
     /** [terminalType]'s profile (the default for one not known) */
     val profile: TerminalProfile get() = TerminalProfiles.byId(terminalType) ?: TerminalProfiles.DEFAULT
@@ -110,6 +112,7 @@ class TerminalSettingsStore(private val context: Context) {
         val addLineFeeds = booleanPreferencesKey("add_line_feeds")
         val sevenBit = booleanPreferencesKey("seven_bit")
         val wrapLines = booleanPreferencesKey("wrap_lines")
+        val clipboardWrites = booleanPreferencesKey("clipboard_writes")
     }
 
     /** the [E] named [s], or [d] for none or one not known */
@@ -149,6 +152,7 @@ class TerminalSettingsStore(private val context: Context) {
             addLineFeeds = p[K.addLineFeeds] ?: d.addLineFeeds,
             sevenBit = p[K.sevenBit] ?: d.sevenBit,
             wrapLines = p[K.wrapLines] ?: d.wrapLines,
+            clipboardWrites = p[K.clipboardWrites] ?: d.clipboardWrites,
         )
     }
 
@@ -194,6 +198,7 @@ class TerminalSettingsStore(private val context: Context) {
         p[K.addLineFeeds] = s.addLineFeeds
         p[K.sevenBit] = s.sevenBit
         p[K.wrapLines] = s.wrapLines
+        p[K.clipboardWrites] = s.clipboardWrites
     }
 
     /** the font size [sp] stored alone (the pinch's) */

@@ -122,6 +122,8 @@ class ModemService : Service() {
         store = SettingsStore(this)
         // the TCP and Bluetooth bridges, as their settings are (now and as they change), while the modem is on
         scope.launch {
+            // (a TCP bridge left on with no password by an earlier version: a random one set)
+            BridgeSettingsStore(this@ModemService).ensureTcpPassword()
             combine(BridgeSettingsStore(this@ModemService).settings, ModemState.run) { b, r -> b to r }.collect { (b, r) ->
                 // (in internet mode they're the host service's, the modem not needed)
                 if (b.internet) return@collect
@@ -681,10 +683,13 @@ class ModemService : Service() {
             nm.cancel(CALL_NOTIFICATION_ID)
             return
         }
-        /** a pending intent to MainActivity with [action], request code [code] */
+        /**
+         * a pending intent to MainActivity with [action], request code [code]
+         * (through its alias that is not exported: other apps can't send these actions)
+         */
         fun activity(code: Int, action: String) = PendingIntent.getActivity(
             this, code,
-            Intent(this, MainActivity::class.java).setAction(action)
+            Intent().setComponent(android.content.ComponentName(this, MainActivity.CALL_ACTIONS)).setAction(action)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

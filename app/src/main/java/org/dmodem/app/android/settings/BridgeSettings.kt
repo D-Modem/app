@@ -22,7 +22,7 @@ data class BridgeSettings(
     val tcpAnyAddress: Boolean = false,
     /** Telnet, with RFC 2217's port control (else raw) */
     val tcpTelnet: Boolean = false,
-    /** asked for first, if set */
+    /** asked for first; the TCP bridge does not start without one (a random one is set when it is turned on) */
     val tcpPassword: String = "",
     val bluetooth: Boolean = false,
     /** a paired device's address to connect to (empty: the phone offers the port) */
@@ -45,6 +45,18 @@ data class BridgeSettings(
 ) {
     /** any way for a client to come */
     val anyOn: Boolean get() = tcp || bluetooth || usb || usbGadget
+
+    companion object {
+        /** the letters of a random password: no 0/O, 1/l/I, to make it easy to read and type */
+        private const val PASSWORD_LETTERS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        private const val PASSWORD_LENGTH = 12
+
+        /** Returns a new random password for the TCP bridge (12 letters and digits, from SecureRandom). */
+        fun newPassword(): String {
+            val r = java.security.SecureRandom()
+            return String(CharArray(PASSWORD_LENGTH) { PASSWORD_LETTERS[r.nextInt(PASSWORD_LETTERS.length)] })
+        }
+    }
 }
 
 private val Context.bridgeStore: DataStore<Preferences> by preferencesDataStore("bridges")
@@ -105,14 +117,28 @@ class BridgeSettingsStore(private val context: Context) {
         context.bridgeStore.edit { p -> write(p, s) }
     }
 
-    /** [s] into [p] (the TCP port kept in range, the Bluetooth address trimmed) */
+    /**
+     * Makes sure that the TCP bridge has a password: if it is on and has
+     * none (as settings from an earlier version can have), a random one is
+     * stored.
+     */
+    suspend fun ensureTcpPassword() {
+        context.bridgeStore.edit { p ->
+            if (p[K.tcp] == true && p[K.tcpPassword].isNullOrBlank()) p[K.tcpPassword] = BridgeSettings.newPassword()
+        }
+    }
+
+    /**
+     * [s] into [p] (the TCP port kept in range, the Bluetooth address
+     * trimmed, a random TCP password set if the TCP bridge is on and has none)
+     */
     private fun write(p: androidx.datastore.preferences.core.MutablePreferences, s: BridgeSettings) {
         run {
             p[K.tcp] = s.tcp
             p[K.tcpPort] = s.tcpPort.coerceIn(1, 65535)
             p[K.tcpAny] = s.tcpAnyAddress
             p[K.tcpTelnet] = s.tcpTelnet
-            p[K.tcpPassword] = s.tcpPassword
+            p[K.tcpPassword] = if (s.tcp && s.tcpPassword.isBlank()) BridgeSettings.newPassword() else s.tcpPassword
             p[K.bt] = s.bluetooth
             p[K.btConnectTo] = s.btConnectTo.trim()
             p[K.hangUp] = s.hangUpOnClose

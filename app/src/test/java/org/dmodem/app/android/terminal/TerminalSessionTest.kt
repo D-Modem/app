@@ -83,6 +83,16 @@ class TerminalSessionTest {
         hub.detach()
     }
 
+    /** a paste with a bracketed paste end and escape sequences in it: they're removed, the paste stays one */
+    @Test
+    fun pasteCleaned() {
+        val (hub, s, m) = setup()
+        synchronized(s.emulator) { s.emulator.appendText("\u001b[?2004h") }
+        s.paste("ls\u001b[201~\necho two\u001b[31m\u0003")
+        assertEquals("\u001b[200~ls\recho two[31m\u001b[201~", m.sent())
+        hub.detach()
+    }
+
     /** local echo on the screen, and the modem's output after it */
     @Test
     fun localEchoAndTheModemsOutputOnTheScreen() {
