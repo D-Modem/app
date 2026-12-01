@@ -88,6 +88,13 @@
                 android:resource="@xml/usb_serial_adapters" />
         </activity>
 
+        <!-- the incoming call's notification actions (answer, answer as a fax):
+             not exported, so only this app's notification can send them -->
+        <activity-alias
+            android:name=".ui.CallActions"
+            android:exported="false"
+            android:targetActivity=".ui.MainActivity" />
+
         <!-- the terminal's capture files, shared with other apps -->
         <provider
             android:name="androidx.core.content.FileProvider"

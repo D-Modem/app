@@ -45,6 +45,8 @@ class HostService : Service() {
         if (watching) return START_STICKY
         watching = true
         scope.launch {
+            // (a TCP bridge left on with no password by an earlier version: a random one set)
+            BridgeSettingsStore(this@HostService).ensureTcpPassword()
             combine(BridgeSettingsStore(this@HostService).settings, Bridges.serial.client) { s, c -> s to c }.collect { (s, c) ->
                 if (!s.internet || !s.anyOn) {
                     Bridges.stopAll()

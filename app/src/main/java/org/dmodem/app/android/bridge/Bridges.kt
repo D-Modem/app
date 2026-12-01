@@ -127,7 +127,10 @@ object Bridges {
             old.tcpTelnet == s.tcpTelnet && old.tcpPassword == s.tcpPassword
         if (!tcpSame || (s.tcp && tcp == null)) {
             stopTcp()
-            if (s.tcp) {
+            if (s.tcp && s.tcpPassword.isBlank()) {
+                // (no password, no bridge: the settings store sets one)
+                _tcp.value = TcpBridge.State.Failed("no password is set")
+            } else if (s.tcp) {
                 val t = TcpBridge(serial, s.tcpPort, s.tcpAnyAddress, s.tcpTelnet, s.tcpPassword)
                 tcp = t
                 tcpJob = scope.launch { t.state.collect { _tcp.value = it } }

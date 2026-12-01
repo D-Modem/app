@@ -198,8 +198,17 @@ class MainActivity : ComponentActivity() {
         handleCall(intent)
     }
 
-    /** the incoming call's notification: opened (the popup), answered, or answered as a fax */
+    /**
+     * the incoming call's notification: opened (the popup), answered, or
+     * answered as a fax. Only an intent to the alias [CALL_ACTIONS] (not
+     * exported: only this app's notification) is acted on.
+     */
     private fun handleCall(i: android.content.Intent?) {
+        if (i?.action in CALL_ACTION_NAMES && i?.component?.className != CALL_ACTIONS) {
+            org.dmodem.app.android.modem.ModemState.log.add("app: a call action not from the call's notification: nothing done")
+            i?.action = null
+            return
+        }
         when (i?.action) {
             ACTION_INCOMING, ACTION_ANSWER, ACTION_ANSWER_FAX -> {
                 // (over the lock screen, screen on: as a phone's incoming call)
@@ -283,6 +292,10 @@ class MainActivity : ComponentActivity() {
         const val ACTION_INCOMING = "org.dmodem.app.android.INCOMING_CALL"
         const val ACTION_ANSWER = "org.dmodem.app.android.ANSWER"
         const val ACTION_ANSWER_FAX = "org.dmodem.app.android.ANSWER_FAX"
+        private val CALL_ACTION_NAMES = setOf(ACTION_INCOMING, ACTION_ANSWER, ACTION_ANSWER_FAX)
+
+        /** the alias of this activity (not exported) that the call's notification starts */
+        const val CALL_ACTIONS = "org.dmodem.app.android.ui.CallActions"
 
         private const val TAB_MODEM = 0
         private const val TAB_TERMINAL = 1

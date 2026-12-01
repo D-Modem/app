@@ -60,12 +60,7 @@ class TerminalView @JvmOverloads constructor(
             field?.onClipboard = null
             field = v
             v?.onChange = { postRedraw() }
-            v?.onClipboard = { text ->
-                post {
-                    copy(text)
-                    android.widget.Toast.makeText(context, "Copied from the terminal", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
+            v?.onClipboard = { text -> post { remoteCopy(text) } }
             syncEmulator()
             resizeEmulator()
             invalidate()
@@ -128,6 +123,8 @@ class TerminalView @JvmOverloads constructor(
     private var selEndCol = 0
     private var actionMode: ActionMode? = null
     private var linkAtPress: String? = null
+    /** the question shown now (a clipboard write or a link): one at a time, the others ignored */
+    private var question: android.app.AlertDialog? = null
 
     @Volatile
     private var redrawPosted = false
@@ -650,9 +647,11 @@ class TerminalView @JvmOverloads constructor(
         restartBlink()
     }
 
-    /** the blink stopped */
+    /** the blink stopped, and a question that shows closed */
     override fun onDetachedFromWindow() {
         removeCallbacks(blink)
+        question?.dismiss()
+        question = null
         super.onDetachedFromWindow()
     }
 
@@ -762,7 +761,7 @@ class TerminalView @JvmOverloads constructor(
                 actionMode?.finish()
                 return true
             }
-            hyperlinkAt(e.x, e.y)?.let { openLink(it); return true }
+            hyperlinkAt(e.x, e.y)?.let { askOpenLink(it); return true }
             // (a click to a program that asked for the mouse; the keyboard comes up either way)
             if (scrollRows == 0) mouseClick(e.x, e.y)
             performClick()
@@ -1036,6 +1035,60 @@ class TerminalView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * The remote's text (OSC 52) put on the clipboard. If the setting
+     * "copy without asking" is off, the user is asked first, and is shown
+     * the start of the text. While a question shows, other writes are ignored.
+     */
+    private fun remoteCopy(text: String) {
+        /** the text put on the clipboard, and a toast that tells the user */
+        fun done() {
+            copy(text)
+            android.widget.Toast.makeText(context, "Copied from the terminal", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        if (settings.clipboardWrites) {
+            done()
+            return
+        }
+        val shown = text.take(QUESTION_TEXT_MAX).map { if (it.code < 0x20 && it != '\n') ' ' else it }.joinToString("") +
+            if (text.length > QUESTION_TEXT_MAX) "\u2026" else ""
+        ask(
+            "Copy to the clipboard?",
+            "The remote wants to put this text (${text.length} characters) on the clipboard:\n\n$shown",
+            "Copy",
+        ) { done() }
+    }
+
+    /**
+     * A link from the remote (OSC 8) opened after the user agrees. The real
+     * address is shown first. Only http, https and mailto links are opened.
+     */
+    private fun askOpenLink(url: String) {
+        if (!org.dmodem.app.terminal.Hyperlinks.openable(url)) {
+            android.widget.Toast.makeText(context, "Only http, https and mailto links can be opened", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        ask("Open this link?", url, "Open") { openLink(url) }
+    }
+
+    /**
+     * A question with [title] and [message], and the buttons [yes] and
+     * Cancel. [onYes] runs if the user taps [yes]. Nothing is shown if a
+     * question already shows.
+     */
+    private fun ask(title: String, message: String, yes: String, onYes: () -> Unit) {
+        if (question?.isShowing == true) return
+        question = runCatching {
+            android.app.AlertDialog.Builder(context)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(yes) { _, _ -> onYes() }
+                .setNegativeButton("Cancel", null)
+                .setOnDismissListener { question = null }
+                .show()
+        }.getOrNull()
+    }
+
     /** [url] opened in an app for it, if there is one */
     private fun openLink(url: String) {
         try {
@@ -1228,6 +1281,8 @@ class TerminalView @JvmOverloads constructor(
         /** glyphs whose ink the cells' height must hold */
         private const val METRIC_SAMPLE = "MHWgjpqy|_[]{}()"
         private const val BLINK_MS = 530L
+        /** the characters of a clipboard write shown in its question */
+        private const val QUESTION_TEXT_MAX = 500
         private const val FLASH_MS = 120L
         const val MIN_SP = 5f
         const val MAX_SP = 40f
