@@ -28,6 +28,10 @@ env:
   # rate limit (HTTP 429) refuses downloads from the runners
   MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
 
+# The jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   engine:
     runs-on: macos-latest
