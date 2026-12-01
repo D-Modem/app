@@ -166,14 +166,19 @@ data class ModemSettings(
     }
 }
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("modem")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    "modem",
+    // (the plain secrets of an older version: sealed once, their plain copies removed)
+    produceMigrations = { listOf(SealSecretsMigration(listOf(SettingsStore.Keys.password, SettingsStore.Keys.peerPin))) },
+)
 
 /** The settings in the app's DataStore (its private storage). */
 class SettingsStore(private val context: Context) {
 
-    private object Keys {
+    internal object Keys {
         val user = stringPreferencesKey("user")
-        val password = stringPreferencesKey("password")
+        // (sealed: SettingsSecrets)
+        val password = SealedKey("password")
         val domain = stringPreferencesKey("domain")
         val sipPort = intPreferencesKey("sip_port")
         val anonymous = booleanPreferencesKey("sip_anonymous")
@@ -188,7 +193,7 @@ class SettingsStore(private val context: Context) {
         val peerAddress = stringPreferencesKey("peer_address")
         val peerName = stringPreferencesKey("peer_name")
         val peerPort = intPreferencesKey("peer_port")
-        val peerPin = stringPreferencesKey("peer_pin")
+        val peerPin = SealedKey("peer_pin")
         val speaker = booleanPreferencesKey("speaker")
         val callTones = booleanPreferencesKey("callTones")
         val adaptiveAnswer = booleanPreferencesKey("adaptiveAnswer")
@@ -207,7 +212,7 @@ class SettingsStore(private val context: Context) {
         val d = ModemSettings()
         ModemSettings(
             user = p[Keys.user] ?: d.user,
-            password = p[Keys.password] ?: d.password,
+            password = Keys.password.read(p, SettingsSecrets.box),
             domain = p[Keys.domain] ?: d.domain,
             sipPort = p[Keys.sipPort] ?: d.sipPort,
             anonymous = p[Keys.anonymous] ?: d.anonymous,
@@ -222,7 +227,7 @@ class SettingsStore(private val context: Context) {
             peerAddress = p[Keys.peerAddress] ?: d.peerAddress,
             peerName = p[Keys.peerName] ?: d.peerName,
             peerPort = p[Keys.peerPort] ?: d.peerPort,
-            peerPin = p[Keys.peerPin] ?: d.peerPin,
+            peerPin = Keys.peerPin.read(p, SettingsSecrets.box),
             speaker = p[Keys.speaker] ?: d.speaker,
             callTones = p[Keys.callTones] ?: d.callTones,
             adaptiveAnswer = p[Keys.adaptiveAnswer] ?: d.adaptiveAnswer,
@@ -246,7 +251,7 @@ class SettingsStore(private val context: Context) {
     suspend fun save(s: ModemSettings) {
         context.dataStore.edit { p ->
             p[Keys.user] = s.user.trim()
-            p[Keys.password] = s.password
+            Keys.password.write(p, s.password, SettingsSecrets.box)
             p[Keys.domain] = s.domain.trim()
             p[Keys.sipPort] = s.sipPort
             p[Keys.anonymous] = s.anonymous
@@ -261,7 +266,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.peerAddress] = s.peerAddress.trim()
             p[Keys.peerName] = s.peerName
             p[Keys.peerPort] = s.peerPort
-            p[Keys.peerPin] = s.peerPin.trim()
+            Keys.peerPin.write(p, s.peerPin.trim(), SettingsSecrets.box)
             p[Keys.speaker] = s.speaker
             p[Keys.callTones] = s.callTones
             p[Keys.adaptiveAnswer] = s.adaptiveAnswer
