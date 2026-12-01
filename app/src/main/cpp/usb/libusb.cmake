@@ -10,6 +10,9 @@
 # wraps (usb_android.cpp).
 #
 # libusb is LGPL-2.1-or-later.
+# (retries and the download cache: cmake/download.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/../../../../../cmake/download.cmake)
+
 set(DMODEM_LIBUSB_VERSION "1.0.27" CACHE STRING "libusb release to fetch")
 set(DMODEM_LIBUSB_URL
 	"https://github.com/libusb/libusb/releases/download/v${DMODEM_LIBUSB_VERSION}/libusb-${DMODEM_LIBUSB_VERSION}.tar.bz2"
@@ -26,14 +29,8 @@ if(NOT _usb_src)
 	set(_usb_src ${_deps}/libusb-${DMODEM_LIBUSB_VERSION})
 	if(NOT EXISTS ${_usb_src}/libusb/libusb.h)
 		message(STATUS "libusb: fetching ${DMODEM_LIBUSB_VERSION}")
-		file(DOWNLOAD ${DMODEM_LIBUSB_URL} ${_usb_tar}
-			EXPECTED_HASH SHA256=${DMODEM_LIBUSB_SHA256}
-			STATUS _st TLS_VERIFY ON)
-		list(GET _st 0 _code)
-		if(NOT _code EQUAL 0)
-			message(FATAL_ERROR "libusb: can't fetch ${DMODEM_LIBUSB_URL}: ${_st} "
-				"(or give -DDMODEM_LIBUSB_DIR=<source tree>)")
-		endif()
+		dmodem_download(${DMODEM_LIBUSB_URL} ${_usb_tar} ${DMODEM_LIBUSB_SHA256}
+			"or give -DDMODEM_LIBUSB_DIR=<source tree>")
 		file(ARCHIVE_EXTRACT INPUT ${_usb_tar} DESTINATION ${_deps})
 	endif()
 endif()

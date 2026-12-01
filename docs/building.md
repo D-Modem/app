@@ -34,6 +34,14 @@ To build only the native library, without Gradle:
       -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26
     cmake --build build-arm64 --target dmodem_jni
 
+CMake downloads the release tarballs of libusb, Mbed TLS and libssh while it
+configures (`cmake/download.cmake`). It checks the SHA-256 of each file. If a
+download fails, CMake tries again after 5, 10, 20 and 40 seconds. To keep the
+tarballs between builds, set `DMODEM_DOWNLOAD_CACHE` to a directory (as a
+CMake variable or an environment variable). CMake then copies a tarball from
+that directory and does not download it. CI keeps this directory with
+`actions/cache`.
+
 The host test needs the headers of OpenSSL (libssl-dev), and GoogleTest
 (libgtest-dev). If GoogleTest is not installed, CMake fetches it:
 
