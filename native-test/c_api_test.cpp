@@ -105,12 +105,14 @@ int wait_line()
 	return fd;
 }
 
-/* dmodem_config_init(): SIP on 5060, T.38 on, a peer line's lead 100 ms */
+/* dmodem_config_init(): SIP on 5060, T.38 on, a peer line's lead 100 ms,
+   no list of hosts that can call */
 TEST(CApi, Defaults)
 {
 	dmodem_config c;
 	dmodem_config_init(&c);
 	EXPECT_EQ(c.sip_port, 5060);
+	EXPECT_EQ(c.accept_from, nullptr);
 	EXPECT_TRUE(c.t38);
 	EXPECT_EQ(c.peer_lead_ms, 100);
 }

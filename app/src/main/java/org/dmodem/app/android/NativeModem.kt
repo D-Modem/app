@@ -46,6 +46,12 @@ object NativeModem {
         val t38: Boolean = true,
         /** DNS servers for SRV/NAPTR, from the active network (Android has no resolv.conf) */
         val dns: List<String> = emptyList(),
+        /**
+         * the hosts that can call the modem, in addition to the registrar: addresses, networks (with
+         * /prefix) and host names, apart by commas or spaces; "any" for all the hosts. Empty: only the
+         * registrar's addresses when it registers, all the hosts when it is anonymous
+         */
+        val acceptFrom: String = "",
         /** the modem's country by name (empty: USA) */
         val country: String = "",
         /** where the modem keeps what it learns of the line over calls (empty: nowhere) */
@@ -91,7 +97,7 @@ object NativeModem {
         val fd = nativeStart(
             config.user, config.password, config.domain, config.sipPort,
             config.listen, config.t38, config.dns.joinToString(","),
-            config.country, config.dataFile, config.logLevel, config.sipLogLevel,
+            config.acceptFrom, config.country, config.dataFile, config.logLevel, config.sipLogLevel,
             config.peer, config.peerLeadMs, config.usbFd, config.usbRate,
         )
         return if (fd >= 0) ParcelFileDescriptor.adoptFd(fd) else null
@@ -119,8 +125,8 @@ object NativeModem {
     @JvmStatic
     private external fun nativeStart(
         user: String, password: String, domain: String, sipPort: Int,
-        listen: Boolean, t38: Boolean, dns: String, country: String,
-        dataFile: String, logLevel: Int, sipLogLevel: Int,
+        listen: Boolean, t38: Boolean, dns: String, acceptFrom: String,
+        country: String, dataFile: String, logLevel: Int, sipLogLevel: Int,
         peer: Boolean, peerLeadMs: Int, usbFd: Int, usbRate: Int,
     ): Int
 

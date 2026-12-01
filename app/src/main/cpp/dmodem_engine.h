@@ -32,6 +32,11 @@ typedef struct dmodem_config {
 	int t38;
 	/* DNS servers for SRV and NAPTR, apart by commas (NULL: none) */
 	const char *dns;
+	/* the hosts that can call, in addition to the registrar: addresses,
+	   networks (with /prefix) and host names, apart by commas; "any"
+	   for all (NULL or "": only the registrar's addresses when it
+	   registers, all the hosts when it is anonymous) */
+	const char *accept_from;
 	/* the modem's country by name (NULL or "": USA) */
 	const char *country;
 	/* where the modem keeps what it learns of the line (NULL: nowhere) */

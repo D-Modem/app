@@ -25,6 +25,10 @@ public struct ModemSettings: Codable, Equatable, Sendable {
     public var listen = false
     /// fax calls may go over to T.38
     public var t38 = true
+    /// the hosts that can call, in addition to the registrar: addresses, networks (with /prefix) and host
+    /// names, apart by commas; "any" for all the hosts (empty: only the registrar's addresses when it
+    /// registers, all the hosts when it is anonymous)
+    public var acceptFrom = ""
     /// the modem's country (empty: USA)
     public var country = ""
     /// AT commands sent each time it starts (SIP has no dial tone: ATX3)
@@ -107,6 +111,7 @@ public struct ModemSettings: Codable, Equatable, Sendable {
         c.sipPort = sipPort
         c.listen = listen
         c.t38 = t38
+        c.acceptFrom = acceptFrom.trimmingCharacters(in: .whitespaces)
         c.dns = dns
         c.country = country
         c.dataFile = dataFile
@@ -139,6 +144,7 @@ public struct ModemSettings: Codable, Equatable, Sendable {
         sipPort = try c.decodeIfPresent(Int.self, forKey: .sipPort) ?? d.sipPort
         listen = try c.decodeIfPresent(Bool.self, forKey: .listen) ?? d.listen
         t38 = try c.decodeIfPresent(Bool.self, forKey: .t38) ?? d.t38
+        acceptFrom = try c.decodeIfPresent(String.self, forKey: .acceptFrom) ?? d.acceptFrom
         country = try c.decodeIfPresent(String.self, forKey: .country) ?? d.country
         initCommands = try c.decodeIfPresent(String.self, forKey: .initCommands) ?? d.initCommands
         logLevel = try c.decodeIfPresent(Int.self, forKey: .logLevel) ?? d.logLevel

@@ -32,6 +32,10 @@ public struct EngineConfig: Sendable {
     public var t38 = true
     /// DNS servers for SRV and NAPTR (iOS has no resolv.conf the engine can read)
     public var dns: [String] = []
+    /// the hosts that can call, in addition to the registrar: addresses, networks (with /prefix) and host
+    /// names, apart by commas; "any" for all (empty: only the registrar's addresses when it registers,
+    /// all the hosts when it is anonymous)
+    public var acceptFrom = ""
     public var country = ""
     /// where the modem keeps what it learns of the line
     public var dataFile = ""
@@ -123,22 +127,25 @@ public final class Engine: @unchecked Sendable {
             config.password.withCString { password in
                 config.domain.withCString { domain in
                     dns.withCString { dnsC in
-                        config.country.withCString { country in
-                            config.dataFile.withCString { dataFile in
-                                c.user = user
-                                c.password = password
-                                c.domain = domain
-                                c.sip_port = Int32(config.sipPort)
-                                c.listen = config.listen ? 1 : 0
-                                c.t38 = config.t38 ? 1 : 0
-                                c.dns = dns.isEmpty ? nil : dnsC
-                                c.country = country
-                                c.data_file = config.dataFile.isEmpty ? nil : dataFile
-                                c.log_level = Int32(config.logLevel)
-                                c.sip_log_level = Int32(config.sipLogLevel)
-                                c.peer = config.peer ? 1 : 0
-                                c.peer_lead_ms = Int32(config.peerLeadMs)
-                                return dmodem_start(&c)
+                        config.acceptFrom.withCString { acceptFrom in
+                            config.country.withCString { country in
+                                config.dataFile.withCString { dataFile in
+                                    c.user = user
+                                    c.password = password
+                                    c.domain = domain
+                                    c.sip_port = Int32(config.sipPort)
+                                    c.listen = config.listen ? 1 : 0
+                                    c.t38 = config.t38 ? 1 : 0
+                                    c.dns = dns.isEmpty ? nil : dnsC
+                                    c.accept_from = acceptFrom
+                                    c.country = country
+                                    c.data_file = config.dataFile.isEmpty ? nil : dataFile
+                                    c.log_level = Int32(config.logLevel)
+                                    c.sip_log_level = Int32(config.sipLogLevel)
+                                    c.peer = config.peer ? 1 : 0
+                                    c.peer_lead_ms = Int32(config.peerLeadMs)
+                                    return dmodem_start(&c)
+                                }
                             }
                         }
                     }

@@ -33,6 +33,12 @@ data class ModemSettings(
     val listen: Boolean = false,
     /** fax calls may go over to T.38 */
     val t38: Boolean = true,
+    /**
+     * the hosts that can call the modem, in addition to the registrar: addresses, networks (with /prefix)
+     * and host names, apart by commas; "any" for all the hosts (empty: only the registrar's addresses
+     * when it registers, all the hosts when it is anonymous)
+     */
+    val acceptFrom: String = "",
     /** the modem's country by name (empty: USA) */
     val country: String = "",
     /** AT commands sent to the modem each time it starts (empty: none) */
@@ -179,6 +185,7 @@ class SettingsStore(private val context: Context) {
         val anonymous = booleanPreferencesKey("sip_anonymous")
         val listen = booleanPreferencesKey("listen")
         val t38 = booleanPreferencesKey("t38")
+        val acceptFrom = stringPreferencesKey("sip_accept_from")
         val country = stringPreferencesKey("country")
         val initCommands = stringPreferencesKey("init_commands")
         val logLevel = intPreferencesKey("log_level")
@@ -213,6 +220,7 @@ class SettingsStore(private val context: Context) {
             anonymous = p[Keys.anonymous] ?: d.anonymous,
             listen = p[Keys.listen] ?: d.listen,
             t38 = p[Keys.t38] ?: d.t38,
+            acceptFrom = p[Keys.acceptFrom] ?: d.acceptFrom,
             country = p[Keys.country] ?: d.country,
             initCommands = p[Keys.initCommands] ?: d.initCommands,
             logLevel = p[Keys.logLevel] ?: d.logLevel,
@@ -252,6 +260,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.anonymous] = s.anonymous
             p[Keys.listen] = s.listen
             p[Keys.t38] = s.t38
+            p[Keys.acceptFrom] = s.acceptFrom.trim()
             p[Keys.country] = s.country.trim()
             p[Keys.initCommands] = s.initCommands.trim()
             p[Keys.logLevel] = s.logLevel
