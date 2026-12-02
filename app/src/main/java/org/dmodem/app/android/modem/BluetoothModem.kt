@@ -59,15 +59,27 @@ object BluetoothModem {
 /**
  * The status of a modem that says only its result codes (a Bluetooth modem's, a serial adapter's): online
  * from its CONNECT (and its speed), idle again from NO CARRIER, BUSY, NO DIALTONE or NO ANSWER. Fed what
- * the modem sends, and its DCD where there is one.
+ * the modem sends, and its DCD where there is one. Once the DCD has been given, only the DCD ends a call:
+ * online, a NO CARRIER line can be the far end's data.
  */
 class ResultCodeStatus(private val onStatus: (NativeModem.Status) -> Unit) {
     private val line = StringBuilder()
     private var status = ModemState.IDLE
+    /** the modem gave its DCD: the DCD, not a NO CARRIER line, ends a call */
+    private var dcd = false
+
+    /** Sets the status to idle and forgets the DCD, for a new modem. */
+    @Synchronized
+    fun reset() {
+        line.setLength(0)
+        status = ModemState.IDLE
+        dcd = false
+    }
 
     /** the modem's DCD (a serial adapter's modem): on is online (at the speed its CONNECT said, if it did), off idle */
     @Synchronized
     fun carrier(on: Boolean) {
+        dcd = true
         val next = when {
             !on -> ModemState.IDLE
             status.link == NativeModem.Link.ONLINE -> status
@@ -101,7 +113,8 @@ class ResultCodeStatus(private val onStatus: (NativeModem.Status) -> Unit) {
                 val bps = Regex("""^CONNECT\s+(\d+)""").find(r)?.groupValues?.get(1)?.toIntOrNull() ?: 0
                 NativeModem.Status(NativeModem.Link.ONLINE, true, bps, bps)
             }
-            r in ENDS -> ModemState.IDLE
+            // (online with a DCD: the line is the call's data, and the DCD tells the end)
+            r in ENDS -> if (dcd && status.link == NativeModem.Link.ONLINE) return else ModemState.IDLE
             else -> return
         }
         if (next != status) {

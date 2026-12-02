@@ -121,6 +121,12 @@ object NativeModem {
     /** A peer line's event to the modem: RING, CANCEL, ANSWERED, FAILED <SIP status>, DROPPED. */
     fun peerEvent(line: String) = nativePeerEvent(line)
 
+    /**
+     * Hangs up the call as DTR off does, outside the DTE's data, so the escape (+++) and S2 have no
+     * effect on it. The modem's thread does it at its next turn. Returns false if the modem does not run.
+     */
+    fun hangup(): Boolean = nativeHangup()
+
     /** the modem started (jni.cpp): the app's end of its DTE's socket, or -1 */
     @JvmStatic
     private external fun nativeStart(
@@ -145,6 +151,10 @@ object NativeModem {
     /** the modem stopped, waiting for it */
     @JvmStatic
     private external fun nativeStop()
+
+    /** the call hung up by the engine: false if the modem does not run */
+    @JvmStatic
+    private external fun nativeHangup(): Boolean
 
     /** whether the modem runs */
     @JvmStatic

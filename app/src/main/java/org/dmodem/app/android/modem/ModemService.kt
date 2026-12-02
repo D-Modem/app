@@ -309,6 +309,12 @@ class ModemService : Service() {
         }
         ModemState.dte.attach(pfd)
         ModemState.setStatus(ModemState.IDLE)
+        // (the engine's status and its hang-up: not the text in the data)
+        ModemState.statusFromText = false
+        ModemState.hook = object : ModemState.Hook {
+            /** the engine hangs up */
+            override fun begin() = NativeModem.hangup()
+        }
         ModemState.speaker.enabled = settings.speaker
         ModemState.tones.enabled = settings.callTones
         ModemState.tones.country = org.dmodem.app.tones.CountryTones.find(settings.country)
@@ -393,7 +399,10 @@ class ModemService : Service() {
             ModemState.setError("the Bluetooth modem $name: ${e.message}")
             return false
         }
-        return startExternal(s, s.inputStream, s.outputStream, "the Bluetooth modem's")
+        // (no DCD and no DTR on Bluetooth: its result codes, and the escape to hang up)
+        btStatus.reset()
+        ModemState.statusFromText = true
+        return startExternal(s, s.inputStream, s.outputStream, "the Bluetooth modem's", null)
     }
 
     /**
@@ -410,11 +419,24 @@ class ModemService : Service() {
         }
         val m = SerialModem((o as org.dmodem.app.android.bridge.SerialAdapters.Opened.Line).line)
         log("the modem: a modem on ${m.name} at $f" + if (settings.serialModemRtsCts) ", RTS/CTS" else "")
+        val dtr = object : ModemState.Hook {
+            /** DTR off: a modem set to &D2 hangs up */
+            override fun begin() = m.dtr(false)
+            /** DTR on again */
+            override fun end() {
+                m.dtr(true)
+            }
+        }
+        // (until the adapter shows a DCD: the result codes only)
+        btStatus.reset()
+        ModemState.statusFromText = true
         m.start(settings.serialModemRtsCts, ::log) { on ->
             log("the modem's DCD " + if (on) "on" else "off")
+            // (the adapter reads the DCD: the status from it, not from the text)
+            ModemState.statusFromText = false
             btStatus.carrier(on)
         }
-        return startExternal(m, m.input, m.output, "the serial adapter's")
+        return startExternal(m, m.input, m.output, "the serial adapter's", dtr)
     }
 
     /**
@@ -423,16 +445,23 @@ class ModemService : Service() {
      * Its line's own tones: no tones of the app's. Its connection dropping ([what] connection): connected
      * again once, else the modem stops.
      */
-    private fun startExternal(conn: java.io.Closeable, input: java.io.InputStream, output: java.io.OutputStream, what: String): Boolean {
+    private fun startExternal(
+        conn: java.io.Closeable,
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        what: String,
+        hook: ModemState.Hook?,
+    ): Boolean {
         external = conn
+        ModemState.hook = hook
         ModemState.dte.attach(input, output)
         ModemState.setStatus(ModemState.IDLE)
         ModemState.speaker.enabled = false
         ModemState.tones.enabled = false
         ModemState.line = settings.line
         watchProgress()
-        ModemState.dte.removeListener(btResults)
-        ModemState.dte.addListener(btResults)
+        ModemState.dte.removeMonitor(btResults)
+        ModemState.dte.addMonitor(btResults)
         // (its own commands: not D-Modem's adaptive answer, AT+FAA)
         ModemState.adaptiveAnswer = false
         val start = settings.startCommands()
@@ -452,7 +481,9 @@ class ModemService : Service() {
         stopping = true
         btWatch?.cancel()
         btWatch = null
-        ModemState.dte.removeListener(btResults)
+        ModemState.dte.removeMonitor(btResults)
+        ModemState.hook = null
+        ModemState.statusFromText = false
         progressJob?.cancel()
         progressJob = null
         ModemState.dte.removeListener(progressText)

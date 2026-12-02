@@ -18,17 +18,20 @@
 
 #include <stdint.h>
 
+#include <atomic>
 #include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
 
+namespace dcore { class Modem; }
 namespace dmd { class SipModem; }
 
 namespace dmodem_android {
 
 class PeerModem;
 class UsbModem;
+class HookDte;
 
 struct Config {
 	/* the SIP account: user, password, the registrar's or proxy's
@@ -113,6 +116,10 @@ public:
 	   CANCEL, ANSWERED, FAILED <code>, DROPPED; nothing if it isn't on
 	   a peer line */
 	void peer_event(const char *line);
+	/* hang up the call, as DTR off does, outside the DTE's data: the
+	   modem's thread does it at its next turn.  false if the modem is
+	   not running */
+	bool hangup();
 	/* the modem stopped (its call hung up, SIP gone), its thread
 	   joined; nothing if it isn't running */
 	void stop();
@@ -128,6 +135,7 @@ private:
 	dmd::SipModem *modem_ = nullptr;        /* while run() has one */
 	PeerModem *peer_ = nullptr;             /* or this one */
 	UsbModem *usb_ = nullptr;               /* or this one */
+	HookDte *hook_ = nullptr;               /* run()'s DTE, for hangup() */
 	SpeakerFn speaker_;
 	SoundFn sound_;
 	bool active_ = false;                   /* run() hasn't ended */

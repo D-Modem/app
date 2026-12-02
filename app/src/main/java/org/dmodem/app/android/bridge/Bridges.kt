@@ -235,18 +235,11 @@ object Bridges {
     }
 
     /**
-     * the call hung up as a DTE's DTR going would: online, +++ between its
-     * guard times then ATH; dialling or off hook, ATH
+     * the call hung up as a DTE's DTR going would: the modem's own hang-up (the engine's, or DTR off),
+     * else online +++ between its guard times then ATH; dialling or off hook, ATH ([ModemState.hangUp])
      */
     fun hangUp() {
         val dte = ModemState.dte
-        if (signals.value.carrier) {
-            Thread.sleep(GUARD_MS)
-            dte.write("+++")
-            Thread.sleep(GUARD_MS)
-        }
-        dte.write("\rATH\r")
+        ModemState.hangUp(signals.value.carrier) { b -> dte.write(b, 0, b.size) }
     }
-
-    private const val GUARD_MS = 1200L
 }

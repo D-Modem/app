@@ -27,6 +27,12 @@ class Ppp(
     private val maxRetries: Int = 10,
     /** the server's side instead (no login asked): its address, the peer's to give, the DNS server to name */
     private val server: Server? = null,
+    /**
+     * The time between LCP Echo-Requests while LCP is up (0: none), and how many in a row may have no
+     * Echo-Reply before the link stops. This finds a line that has gone with no sign.
+     */
+    private val echoMs: Long = 0,
+    private val echoFails: Int = 3,
 ) {
     /** what a server gives the peer */
     data class Server(val local: Inet4, val peer: Inet4, val dns: Inet4)
@@ -69,6 +75,9 @@ class Ppp(
     private var lcpAskAccm = true
     private var lcpAskMagic = true
     private var lcpTimer: Job? = null
+    private var echoTimer: Job? = null
+    private var echoId = 0
+    private var echoPending = 0
 
     // authentication
     private var authId = 0
@@ -145,6 +154,7 @@ class Ppp(
             lcpTimer?.cancel()
             authTimer?.cancel()
             ipcpTimer?.cancel()
+            echoTimer?.cancel()
         }
         log("down: $reason")
         events.down(reason)
@@ -336,7 +346,8 @@ class Ppp(
             }
             PROT_REJ -> log("the other end rejected protocol ${hex(if (p.size >= 6) int16(p.copyOfRange(4, 6)) else 0, 4)}")
             CODE_REJ -> log("the other end rejected an LCP code")
-            ECHO_REP, DISCARD_REQ -> {}
+            ECHO_REP -> echoPending = 0
+            DISCARD_REQ -> {}
             else -> out(PROTO_LCP, packet(CODE_REJ, ++lcpId, p.copyOf(len(p).coerceAtMost(p.size))))
         }
     }
@@ -358,11 +369,35 @@ class Ppp(
     private fun lcpMaybeUp() {
         if (!(lcpOurAcked && lcpTheirAcked) || phase != Phase.ESTABLISH) return
         log("LCP up (mru $peerMru, accm ${hex(sendAccm, 8)}, auth ${hex(authProto, 4)})")
+        echoPending = 0
+        scheduleEcho()
         when (authProto) {
             PROTO_PAP -> { phase = Phase.AUTHENTICATE; sendPap() }
             // (CHAP: the server's challenge comes)
             PROTO_CHAP -> phase = Phase.AUTHENTICATE
             else -> startIpcp()
+        }
+    }
+
+    /**
+     * Sends an LCP Echo-Request after [echoMs], and again after each [echoMs], while LCP is up. When
+     * [echoFails] requests in a row have no Echo-Reply, the link stops. Nothing when [echoMs] is 0.
+     */
+    private fun scheduleEcho() {
+        if (echoMs <= 0) return
+        echoTimer?.cancel()
+        echoTimer = echoJob()
+    }
+
+    /** The timer's job for the next LCP Echo-Request of [scheduleEcho], which then starts the job after it. */
+    private fun echoJob(): Job = timer.schedule(echoMs) {
+        synchronized(lock) {
+            if (phase.ordinal < Phase.AUTHENTICATE.ordinal || phase == Phase.TERMINATE) return@synchronized
+            if (echoPending >= echoFails) { stopLocked("no reply to the LCP echo"); return@synchronized }
+            echoPending++
+            echoId = (echoId + 1) and 0xff
+            out(PROTO_LCP, packet(ECHO_REQ, echoId, int32(if (lcpAskMagic) magic else 0)))
+            echoTimer = echoJob()
         }
     }
 

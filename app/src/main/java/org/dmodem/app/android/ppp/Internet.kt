@@ -61,6 +61,8 @@ object Internet {
     @Volatile private var line: TransferIo? = null
     @Volatile private var tunnel: Tunnel? = null
     @Volatile private var stopping = false
+    /** the status has shown the call online (PPP's writes stop when it no longer does) */
+    @Volatile private var seenOnline = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var watch: Job? = null
 
@@ -113,10 +115,16 @@ object Internet {
                     ModemState.log.add("internet: PPP on the call the modem has")
                 }
                 val done = java.util.concurrent.CountDownLatch(1)
+                seenOnline = false
                 val p = Ppp(
-                    send = { b -> if (!hub.writeAs(listener, b)) throw IOException("the modem has gone") },
+                    send = { b ->
+                        // (the call over: the modem's command parser has the DTE, so nothing more is written)
+                        if (lineUp() && !hub.writeAs(listener, b)) throw IOException("the modem has gone")
+                    },
                     user = isp.user,
                     password = isp.password,
+                    echoMs = ECHO_MS,
+                    echoFails = ECHO_FAILS,
                     events = object : Ppp.Events {
                         /** the link has its address: the tunnel opened on it, or PPP stopped if it can't be */
                         override fun up(config: Ppp.IpConfig) {
@@ -160,13 +168,8 @@ object Internet {
                 runCatching { tunnel?.close() }
                 tunnel = null
                 ppp = null
-                // the call hung up: +++ between its guard times, ATH
-                if (online) {
-                    Thread.sleep(1200)
-                    hub.writeAs(listener, "+++".toByteArray())
-                    Thread.sleep(1200)
-                }
-                hub.writeAs(listener, "\rATH\r".toByteArray())
+                // the call hung up: the modem's own hang-up, else +++ between its guard times and ATH
+                ModemState.hangUp(online) { b -> hub.writeAs(listener, b) }
                 Thread.sleep(500)
                 line = null
                 hub.release(listener)
@@ -220,6 +223,16 @@ object Internet {
         if (!running) _state.value = null
     }
 
+    /**
+     * Tells if PPP may write to the modem. Not once the status has shown the call online and then not
+     * online: the call is over, and the modem's command parser has its DTE again.
+     */
+    private fun lineUp(): Boolean {
+        val online = ModemState.status.value.link == NativeModem.Link.ONLINE
+        if (online) seenOnline = true
+        return online || !seenOnline
+    }
+
     /** the carrier gone (the modem back on hook): the link down */
     private fun watchCarrier() {
         watch?.cancel()
@@ -238,6 +251,10 @@ object Internet {
             }
         }
     }
+
+    /** the LCP echo on the link: each 30 s, and the link stopped after 4 with no reply */
+    private const val ECHO_MS = 30_000L
+    private const val ECHO_FAILS = 4
 
     /** why a dial ended with result [r], in a word for the user */
     private fun dialResult(r: String?) = when (r) {
