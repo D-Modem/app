@@ -1,7 +1,7 @@
 # Source layout
 
 
-- `external/d-modem-re`: D-Modem (git submodule). It contains the modem core,
+- `external/D-Modem`: D-Modem (git submodule). It contains the modem core,
   the data pumps, the data link layer, the SIP user agent (on libre) and
   `libdmodem_sip`, which is the modem on a SIP line as a library.
 - `app/src/main/cpp`: the native library, `libdmodem_jni.so`.

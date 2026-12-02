@@ -1,5 +1,5 @@
-[submodule "external/d-modem-re"]
-	path = external/d-modem-re
+[submodule "external/D-Modem"]
+	path = external/D-Modem
 	url = https://github.com/D-Modem/D-Modem.git
 	branch = main
 [submodule "external/proot"]

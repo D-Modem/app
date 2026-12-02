@@ -49,7 +49,7 @@ android {
         // the build, in the log when the modem starts (BuildInfo): the commits, and -Pdmodem.special=<name>
         // for a build that isn't a plain one (a test of one change, say)
         buildConfigField("String", "COMMIT", "\"${commitOf(rootProject.projectDir)}\"")
-        buildConfigField("String", "RE_COMMIT", "\"${commitOf(rootProject.file("external/d-modem-re"))}\"")
+        buildConfigField("String", "DMODEM_COMMIT", "\"${commitOf(rootProject.file("external/D-Modem"))}\"")
         buildConfigField("String", "SPECIAL", "\"${providers.gradleProperty("dmodem.special").orNull?.replace("\"", "") ?: ""}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
