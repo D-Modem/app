@@ -370,11 +370,18 @@ class TerminalSession(
     }
 
     /**
-     * The modem back in command mode (+++ with its guard times) and on hook (ATH).
-     * The guard time is S12 (1 s by default): nothing for that long before
+     * The modem on hook. On the app's modem, its own hang-up first (the engine's, or DTR off:
+     * [org.dmodem.app.android.modem.ModemState.hangUp]). Else back in command mode (+++ with its
+     * guard times) and ATH. The guard time is S12 (1 s by default): nothing for that long before
      * and after the +++.
      */
     suspend fun hangUp(online: Boolean) {
+        if (link === org.dmodem.app.android.modem.ModemState.dte) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                org.dmodem.app.android.modem.ModemState.hangUp(online) { b -> link.write(b, 0, b.size) }
+            }
+            return
+        }
         if (online) {
             delay(GUARD_MS)
             link.write("+++".toByteArray())

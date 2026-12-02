@@ -22,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class DteHub : TerminalLink {
 
     private val listeners = CopyOnWriteArrayList<TerminalLink.Listener>()
+    private val monitors = CopyOnWriteArrayList<TerminalLink.Listener>()
 
     /** who has the modem to itself now (a fax call): only it hears the modem, only it may write */
     @Volatile private var owner: TerminalLink.Listener? = null
@@ -66,6 +67,20 @@ class DteHub : TerminalLink {
     /** [l] no longer hears the modem */
     override fun removeListener(l: TerminalLink.Listener) {
         listeners.remove(l)
+    }
+
+    /**
+     * Adds [l] as a monitor: it gets all that the modem sends, also while an owner has the modem
+     * ([claim]), and before the owner or the listeners get it. The status parser of a modem with
+     * only result codes uses this, so it sees the end of a call that an owner has.
+     */
+    fun addMonitor(l: TerminalLink.Listener) {
+        monitors.addIfAbsent(l)
+    }
+
+    /** Removes the monitor [l]. */
+    fun removeMonitor(l: TerminalLink.Listener) {
+        monitors.remove(l)
     }
 
     /** The modem's end of its DTE socket: the hub's from now (closed by [detach]). */
@@ -133,7 +148,7 @@ class DteHub : TerminalLink {
     /** [text] (ISO-8859-1) to the modem: false as for [write] */
     fun write(text: String): Boolean = write(text.toByteArray(Charsets.ISO_8859_1))
 
-    /** what the modem sends, read until its stream ends: to the owner, if any, else every listener */
+    /** what the modem sends, read until its stream ends: to the monitors, then to the owner, if any, else every listener */
     private fun read(s: InputStream) {
         val buf = ByteArray(4096)
         while (true) {
@@ -145,6 +160,7 @@ class DteHub : TerminalLink {
             if (n < 0) break
             if (n == 0) continue
             bytesIn += n
+            for (m in monitors) m.onData(buf, n)
             val o = owner
             if (o != null) o.onData(buf, n) else for (l in listeners) l.onData(buf, n)
         }

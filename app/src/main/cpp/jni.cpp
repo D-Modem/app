@@ -218,6 +218,13 @@ void native_peer_event(JNIEnv *env, jclass, jstring line)
 	Engine::instance().peer_event(str(env, line).c_str());
 }
 
+/* NativeModem.nativeHangup(): the call hung up by the engine, outside
+   the DTE's data (false: the engine does not run) */
+jboolean native_hangup(JNIEnv *, jclass)
+{
+	return Engine::instance().hangup() ? JNI_TRUE : JNI_FALSE;
+}
+
 /* NativeModem.nativeSpeakerFd(): the speaker sound's end for Kotlin
    (one for the process: -1 after the first) */
 jint native_speaker_fd(JNIEnv *, jclass)
@@ -251,6 +258,7 @@ const JNINativeMethod methods[] = {
 	{ "nativePeerEvent", "(Ljava/lang/String;)V",
 	  reinterpret_cast<void *>(native_peer_event) },
 	{ "nativeUsbReset", "(I)I", reinterpret_cast<void *>(native_usb_reset) },
+	{ "nativeHangup", "()Z", reinterpret_cast<void *>(native_hangup) },
 };
 
 } // namespace

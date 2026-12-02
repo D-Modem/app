@@ -37,6 +37,23 @@ class ResultCodeStatusTest {
         assertEquals(ModemState.IDLE, seen.last())
     }
 
+    /** with a DCD, a NO CARRIER line online is data: the DCD ends the call; a reset forgets the DCD */
+    @Test
+    fun theDcdEndsTheCall() {
+        r.carrier(false)
+        say("\r\nCONNECT 9600\r\n")
+        r.carrier(true)
+        assertEquals(NativeModem.Status(NativeModem.Link.ONLINE, true, 9600, 9600), seen.last())
+        say("\r\nNO CARRIER\r\n")
+        assertEquals(NativeModem.Link.ONLINE, seen.last().link)
+        r.carrier(false)
+        assertEquals(ModemState.IDLE, seen.last())
+        r.reset()
+        say("\r\nCONNECT\r\n")
+        say("\r\nNO CARRIER\r\n")
+        assertEquals(ModemState.IDLE, seen.last())
+    }
+
     /** a Bluetooth modem line needs no SIP account and is no peer line, complete with its address */
     @Test
     fun theLine() {

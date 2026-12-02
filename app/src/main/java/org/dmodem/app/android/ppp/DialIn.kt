@@ -64,7 +64,9 @@ object DialIn {
     val local: Inet4Address = InetAddress.getByName("10.64.64.1") as Inet4Address
     val peer: Inet4Address = InetAddress.getByName("10.64.64.2") as Inet4Address
 
-    private const val GUARD_MS = 1200L
+    /** the LCP echo while a caller is on: each 10 s, and the link stopped after 3 with no reply */
+    private const val ECHO_MS = 10_000L
+    private const val ECHO_FAILS = 3
 
     /** a call rang since the modem was last idle: a CONNECT now is a caller's */
     @Volatile private var rang = false
@@ -99,7 +101,11 @@ object DialIn {
                 if (!st.offhook) {
                     rang = false
                     answered = false
-                    call?.gone("the call ended")
+                    // (no more data written now; the rest off this coroutine, as it may wait)
+                    call?.let { c ->
+                        c.lineDown = true
+                        Thread { c.gone("the call ended") }.start()
+                    }
                 }
             }
         }
@@ -187,17 +193,57 @@ object DialIn {
         lateinit var listener: TerminalLink.Listener
         var ppp: Ppp? = null
         var nat: NatStack? = null
+        /** the call's data has ended (a NO CARRIER line, or the status): nothing more is written as data */
+        @Volatile var lineDown = false
+        /** the status has shown the call online */
+        @Volatile var seenOnline = false
+        /** the line of the modem's octets being read, for a NO CARRIER line */
+        private val text = StringBuilder()
+
+        /**
+         * Tells if PPP may write to the modem now. Not after the call's data has ended, and not once the
+         * status has shown the call online and then not online: the modem's command parser has its DTE
+         * again, so PPP's octets would be commands.
+         */
+        fun canWrite(): Boolean {
+            if (lineDown) return false
+            val online = ModemState.status.value.link == org.dmodem.app.android.NativeModem.Link.ONLINE
+            if (online) seenOnline = true
+            return online || !seenOnline
+        }
+
+        /** The modem's [n] octets of [d]: to PPP while the call's data lasts; a NO CARRIER line ends it. */
+        fun input(d: ByteArray, n: Int) {
+            if (lineDown) return
+            ppp?.input(d, 0, n)
+            for (i in 0 until n) {
+                val c = (d[i].toInt() and 0xff).toChar()
+                if (c != '\r' && c != '\n') {
+                    if (text.length < 16) text.append(c)
+                    continue
+                }
+                val l = text.toString()
+                text.setLength(0)
+                if (l == "NO CARRIER") {
+                    // (the modem's command mode, or the caller's data that says so: no more data written
+                    // either way, and the call hung up)
+                    lineDown = true
+                    Thread { end("the modem said NO CARRIER") }.start()
+                    return
+                }
+            }
+        }
 
         /** the DTE claimed and the call's PPP server and NAT started ([first] its first input): false if the modem is someone else's */
         fun begin(first: ByteArray): Boolean {
             val hub = ModemState.dte
-            listener = TerminalLink.Listener { d, n -> ppp?.input(d, 0, n) }
+            listener = TerminalLink.Listener { d, n -> input(d, n) }
             if (!hub.claim(listener)) return false
             call = this
             rang = false
             lateinit var n: NatStack
             val p = Ppp(
-                send = { b -> hub.writeAs(listener, b) },
+                send = { b -> if (canWrite()) hub.writeAs(listener, b) },
                 events = object : Ppp.Events {
                     /** the caller online: the NAT's MSS from the link's MTU, the state Online */
                     override fun up(config: Ppp.IpConfig) {
@@ -216,6 +262,8 @@ object DialIn {
                     override fun log(line: String) = DialIn.log("ppp: $line")
                 },
                 server = Ppp.Server(local, peer, local),
+                echoMs = ECHO_MS,
+                echoFails = ECHO_FAILS,
             )
             n = NatStack({ pk -> p.sendIp(pk) }, local, dnsServers, connect, ::log, dnsPort)
             ppp = p
@@ -226,24 +274,30 @@ object DialIn {
             return true
         }
 
-        /** the link over: the call hung up (+++, ATH), the DTE given back */
+        /**
+         * the link over: the call hung up (the modem's own hang-up, else +++ and ATH:
+         * [ModemState.hangUp]), the DTE given back
+         */
         fun end(why: String) {
             if (!over.compareAndSet(false, true)) return
             ppp?.stop(why)
             nat?.close()
-            val hub = ModemState.dte
-            Thread.sleep(GUARD_MS)
-            hub.writeAs(listener, "+++".toByteArray())
-            Thread.sleep(GUARD_MS)
-            hub.writeAs(listener, "ATH\r".toByteArray())
+            lineDown = true
+            ModemState.hangUp(true) { b -> ModemState.dte.writeAs(listener, b) }
             finish(why)
         }
 
-        /** the call already over (the caller hung up): PPP stopped, the DTE given back */
+        /**
+         * the call already over (the status says the caller hung up): PPP stopped, the DTE given back. When
+         * the status comes only from the modem's text, the far end can send that text too: the call is
+         * hung up as well (+++ and ATH), which does no harm when it is over.
+         */
         fun gone(why: String) {
             if (!over.compareAndSet(false, true)) return
+            lineDown = true
             ppp?.stop(why)
             nat?.close()
+            if (ModemState.statusFromText) ModemState.hangUp(true) { b -> ModemState.dte.writeAs(listener, b) }
             finish(why)
         }
 

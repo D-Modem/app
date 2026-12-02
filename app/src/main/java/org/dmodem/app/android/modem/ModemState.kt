@@ -48,6 +48,54 @@ object ModemState {
     /** a call ringing in, for the notification and the popup */
     val incoming = IncomingCalls()
 
+    /**
+     * A modem's own way to hang up, outside the call's data: D-Modem's engine, or DTR off on a serial
+     * adapter. The escape (+++) is in the data, and a modem with S2 above 127 ignores it.
+     */
+    interface Hook {
+        /** Starts the hang-up. Returns false if it cannot. */
+        fun begin(): Boolean
+        /** Ends the hang-up (DTR on again). */
+        fun end() {}
+    }
+
+    /** The running modem's [Hook]; null if it has none (a Bluetooth modem). The service sets it. */
+    @Volatile var hook: Hook? = null
+
+    /**
+     * True when the status comes only from the modem's result codes, with no DCD and no engine (a
+     * Bluetooth modem). Then a NO CARRIER line in the data is the only sign that the call ended,
+     * and the far end can send that text too. The service sets it.
+     */
+    @Volatile var statusFromText = false
+
+    /**
+     * Hangs up the call, and returns when it is done. It uses the modem's [hook] first, and waits up to
+     * [HOOK_WAIT_MS] for the status to show on hook. If there is no hook, or the status stays off hook,
+     * it sends the escape (+++) between guard times when [online] or [statusFromText], then ATH, with
+     * [write]. Call it off the main thread: it waits.
+     */
+    fun hangUp(online: Boolean, write: (ByteArray) -> Boolean) {
+        val h = hook
+        if (h != null && status.value.offhook && h.begin()) {
+            try {
+                val until = System.currentTimeMillis() + HOOK_WAIT_MS
+                while (status.value.offhook && System.currentTimeMillis() < until) Thread.sleep(50)
+            } finally {
+                h.end()
+            }
+            if (!status.value.offhook) return
+            log.add("the modem stayed off hook: the escape (+++) and ATH")
+        }
+        // (status from text only: the far end can make it say idle, so the escape all the same)
+        if (online || statusFromText) {
+            Thread.sleep(GUARD_MS)
+            write("+++".toByteArray())
+            Thread.sleep(GUARD_MS)
+        }
+        write("\rATH\r".toByteArray())
+    }
+
     /** the ringing call answered (ATA): false if the modem isn't there to take it */
     fun answer(): Boolean {
         incoming.end()
@@ -74,6 +122,11 @@ object ModemState {
     internal fun setError(e: String?) {
         _error.value = e
     }
+
+    /** how long [hangUp] waits for the modem's own hang-up */
+    const val HOOK_WAIT_MS = 3000L
+    /** the escape's guard time: S12's 1 s, and a margin */
+    const val GUARD_MS = 1200L
 
     private const val MAX_LOG = 2000
     private const val MAX_CONSOLE = 16 * 1024

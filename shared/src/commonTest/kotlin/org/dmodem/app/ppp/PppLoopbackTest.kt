@@ -94,6 +94,38 @@ class PppLoopbackTest {
         }
     }
 
+    /** the LCP echo: answered while the server is there; the link stopped when the server goes quiet */
+    @Test
+    fun theLcpEchoFindsADeadLine() = runBlocking {
+        val toServer = ByteQueue()
+        val toClient = ByteQueue()
+        val c = End("client")
+        val s = End("server")
+        val client = Ppp({ toServer.put(it) }, events = c, retryMs = 300, echoMs = 100, echoFails = 3)
+        val server = Ppp({ toClient.put(it) }, events = s, retryMs = 300,
+            server = Ppp.Server(a(10, 64, 64, 1), a(10, 64, 64, 2), a(10, 64, 64, 1)))
+        val done = Flag()
+        val quiet = Flag()
+        launch(Dispatchers.Default) { while (!done.on) toServer.poll(50)?.let { if (!quiet.on) server.input(it) } }
+        launch(Dispatchers.Default) { while (!done.on) toClient.poll(50)?.let { client.input(it) } }
+        try {
+            server.start()
+            client.start()
+            waitFor("link") { c.config != null && s.config != null }
+            // (the echoes answered: the link stays up)
+            sleepMs(600)
+            assertEquals(null, c.down)
+            assertEquals(Ppp.Phase.OPEN, client.phase)
+            // (the server gone with no sign: the link down after three echoes with no reply)
+            quiet.on = true
+            waitFor("the link down", 5_000) { c.down != null }
+            assertEquals("no reply to the LCP echo", c.down)
+        } finally {
+            done.on = true
+            server.stop()
+        }
+    }
+
     /** MD5 gives RFC 1321's digests, over more than one block too */
     @Test
     fun md5() {

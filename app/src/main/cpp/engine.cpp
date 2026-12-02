@@ -63,6 +63,49 @@ Status::Link link_of(dcore::LinkState s)
 
 } // namespace
 
+/* The modem's DTE (an FdDte) with a hang-up request from another thread.
+   The modem's loop asks want_read() at each turn, on the modem's
+   thread: the request is done there, so the core is used on its own
+   thread only. */
+class HookDte final : public dmd::Dte {
+public:
+	/* dte stays the caller's */
+	explicit HookDte(dmd::Dte &dte) : dte_(dte) {}
+
+	/* the core that the hang-up goes to (nullptr: none), on the modem's
+	   thread before the loop starts and after it ends */
+	void use(dcore::Modem *m) { m_ = m; }
+	/* a hang-up for the next turn (from any thread) */
+	void request_hangup() { hangup_ = true; }
+
+	/* see Dte */
+	int fd() const override { return dte_.fd(); }
+	/* see Dte: also does a hang-up that waits */
+	bool want_read(const dcore::Modem &m) override
+	{
+		if (hangup_.exchange(false) && m_ &&
+		    m_->link_state() != dcore::LinkState::Idle)
+			m_->hangup();
+		return dte_.want_read(m);
+	}
+	/* see Dte */
+	bool want_write() const override { return dte_.want_write(); }
+	/* see Dte */
+	s16 serve(dcore::Modem &m) override { return dte_.serve(m); }
+	/* see Dte */
+	void flush() override { dte_.flush(); }
+	/* see Dte */
+	s32 write(const char *buf, s32 n) override
+	{
+		return dte_.write(buf, n);
+	}
+
+private:
+	dmd::Dte &dte_;
+	dcore::Modem *m_ = nullptr;
+	std::atomic<bool> hangup_{false};
+};
+
 /* see engine.h */
 Engine &Engine::instance()
 {
@@ -143,6 +186,16 @@ void Engine::peer_event(const char *line)
 	std::lock_guard<std::mutex> lk(mu_);
 	if (peer_)
 		peer_->event(line);
+}
+
+/* see engine.h */
+bool Engine::hangup()
+{
+	std::lock_guard<std::mutex> lk(mu_);
+	if (!hook_)
+		return false;
+	hook_->request_hangup();
+	return true;
 }
 
 /* see engine.h */
@@ -230,7 +283,14 @@ void Engine::run(Config cfg, int dte_fd, StatusFn status, ExitFn done,
 	};
 
 	{
-		dmd::FdDte dte(dte_fd);
+		dmd::FdDte fd_dte(dte_fd);
+		HookDte dte(fd_dte);
+		/* the core the hang-up goes to, while run_it() runs */
+		auto hook = [this, &dte](dcore::Modem *m) {
+			std::lock_guard<std::mutex> lk(mu_);
+			dte.use(m);
+			hook_ = m ? &dte : nullptr;
+		};
 
 		if (cfg.usb_fd >= 0) {
 #ifdef DMODEM_ENGINE_USB
@@ -245,7 +305,9 @@ void Engine::run(Config cfg, int dte_fd, StatusFn status, ExitFn done,
 					if (stopping_)
 						um.stop();
 				}
+				hook(&um.modem());
 				serve(um.modem(), [&um] { return um.run(); });
+				hook(nullptr);
 				std::lock_guard<std::mutex> lk(mu_);
 				usb_ = nullptr;
 			}
@@ -265,7 +327,9 @@ void Engine::run(Config cfg, int dte_fd, StatusFn status, ExitFn done,
 					if (stopping_)
 						pm.stop();
 				}
+				hook(&pm.modem());
 				serve(pm.modem(), [&pm] { return pm.run(); });
+				hook(nullptr);
 				std::lock_guard<std::mutex> lk(mu_);
 				peer_ = nullptr;
 			}
@@ -281,7 +345,9 @@ void Engine::run(Config cfg, int dte_fd, StatusFn status, ExitFn done,
 					if (stopping_)
 						sm.stop();
 				}
+				hook(&sm.modem());
 				serve(sm.modem(), [&sm, &sc] { return sm.run(sc); });
+				hook(nullptr);
 				std::lock_guard<std::mutex> lk(mu_);
 				modem_ = nullptr;
 			}

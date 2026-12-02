@@ -88,6 +88,9 @@ class SerialModem(private val line: SerialLine) : Closeable {
         }, "serial-modem-dcd").apply { isDaemon = true; start() }
     }
 
+    /** Sets DTR to [on]. DTR off hangs up a modem set to &D2. Returns false if the adapter cannot. */
+    fun dtr(on: Boolean): Boolean = open && runCatching { line.setDtr(on) }.isSuccess
+
     /** closed: DTR down (the modem hangs up), the adapter let go */
     override fun close() {
         if (!open) return

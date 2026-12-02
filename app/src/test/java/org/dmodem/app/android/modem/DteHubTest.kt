@@ -83,4 +83,29 @@ class DteHubTest {
         assertEquals("", m1.written.toString(Charsets.ISO_8859_1))
         hub.detach()
     }
+
+    /** a monitor hears the modem while an owner has it, and before the owner; the other listeners do not */
+    @Test
+    fun aMonitorHearsTheModemWhileItIsClaimed() {
+        val hub = DteHub()
+        val m = FakeModem()
+        val order = StringBuffer()
+        val listener = StringBuffer()
+        val done = CountDownLatch(1)
+        hub.addListener { d, n -> listener.append(String(d, 0, n, Charsets.ISO_8859_1)) }
+        hub.addMonitor { d, n -> order.append("monitor:" + String(d, 0, n, Charsets.ISO_8859_1) + " ") }
+        val owner = org.dmodem.app.android.terminal.TerminalLink.Listener { d, n ->
+            order.append("owner:" + String(d, 0, n, Charsets.ISO_8859_1))
+            done.countDown()
+        }
+        assertTrue(hub.claim(owner))
+        hub.attach(m.hubIn, m.written)
+        m.toHub.write("NO CARRIER".toByteArray())
+        m.toHub.flush()
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertEquals("monitor:NO CARRIER owner:NO CARRIER", order.toString())
+        assertEquals("", listener.toString())
+        hub.release(owner)
+        hub.detach()
+    }
 }
