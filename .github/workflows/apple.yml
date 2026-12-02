@@ -28,6 +28,10 @@ env:
   # rate limit (HTTP 429) refuses downloads from the runners
   MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
 
+# The jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   engine:
     runs-on: macos-latest
@@ -37,6 +41,17 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: recursive
+
+      # the tarballs that CMake downloads (libusb, Mbed TLS, libssh:
+      # cmake/download.cmake), kept here, so that a build does not
+      # download them from GitHub each time
+      - name: Download cache
+        uses: actions/cache@v5
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('cmake/download.cmake', 'app/src/main/cpp/usb/libusb.cmake', 'native-ssh/cmake/BundledLibssh.cmake') }}
+      - name: Use the download cache
+        run: echo "DMODEM_DOWNLOAD_CACHE=$GITHUB_WORKSPACE/dl-cache" >> "$GITHUB_ENV"
 
       # (Homebrew's downloads cached: .github/actions/brew)
       - name: Ninja, XcodeGen

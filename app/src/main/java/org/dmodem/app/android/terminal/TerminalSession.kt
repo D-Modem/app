@@ -358,9 +358,13 @@ class TerminalSession(
         alt.value = false
     }
 
-    /** the clipboard's text: its line ends as Enter's, in xterm's bracketed paste if the remote asked */
+    /**
+     * the clipboard's text: its control characters and paste markers removed
+     * (PasteText.clean), its line ends as Enter's, in xterm's bracketed paste
+     * if the remote asked
+     */
     fun paste(text: String) {
-        val t = text.replace("\r\n", "\n").replace('\n', '\r')
+        val t = org.dmodem.app.terminal.PasteText.clean(text).replace("\r\n", "\n").replace('\n', '\r')
         val bracketed = synchronized(emulator) { emulator.bracketedPaste }
         send(if (bracketed) "\u001b[200~$t\u001b[201~" else t)
     }

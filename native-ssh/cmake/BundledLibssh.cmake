@@ -1,12 +1,22 @@
 # libssh on mbedTLS, both static, built from their release tarballs
-# (checked by hash), as the target dmodem_libssh.
+# (checked by hash), as the target dmodem_libssh. The tarballs are
+# downloaded while configuring, with retries and the download cache
+# (cmake/download.cmake).
 include(FetchContent)
 include(ExternalProject)
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/download.cmake)
 
 set(DMODEM_MBEDTLS_URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.4/mbedtls-3.6.4.tar.bz2)
 set(DMODEM_MBEDTLS_SHA256 ec35b18a6c593cf98c3e30db8b98ff93e8940a8c4e690e66b41dfc011d678110)
 set(DMODEM_LIBSSH_URL https://www.libssh.org/files/0.11/libssh-0.11.3.tar.xz)
 set(DMODEM_LIBSSH_SHA256 7d8a1361bb094ec3f511964e78a5a4dba689b5986e112afabe4f4d0d6c6125c3)
+
+get_filename_component(_mbed_name ${DMODEM_MBEDTLS_URL} NAME)
+get_filename_component(_ssh_name ${DMODEM_LIBSSH_URL} NAME)
+set(_mbed_tar ${CMAKE_BINARY_DIR}/_deps/${_mbed_name})
+set(_ssh_tar ${CMAKE_BINARY_DIR}/_deps/${_ssh_name})
+dmodem_download(${DMODEM_MBEDTLS_URL} ${_mbed_tar} ${DMODEM_MBEDTLS_SHA256} "Mbed TLS")
+dmodem_download(${DMODEM_LIBSSH_URL} ${_ssh_tar} ${DMODEM_LIBSSH_SHA256} "libssh")
 
 set(_prefix ${CMAKE_BINARY_DIR}/dmodem-libssh)
 set(_args
@@ -48,7 +58,7 @@ endif()
 list(TRANSFORM _mbed_libs PREPEND ${_prefix}/lib/ OUTPUT_VARIABLE _mbed_paths)
 
 ExternalProject_Add(dmodem_mbedtls
-  URL ${DMODEM_MBEDTLS_URL}
+  URL ${_mbed_tar}
   URL_HASH SHA256=${DMODEM_MBEDTLS_SHA256}
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
   PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/PatchMbedtls.cmake
@@ -66,7 +76,7 @@ endif()
 # (WITH_SERVER: libssh runs a client's callbacks for the channels the
 # server opens, the forwarded agent's, only when it's built with it)
 ExternalProject_Add(dmodem_libssh_build
-  URL ${DMODEM_LIBSSH_URL}
+  URL ${_ssh_tar}
   URL_HASH SHA256=${DMODEM_LIBSSH_SHA256}
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
   DEPENDS dmodem_mbedtls

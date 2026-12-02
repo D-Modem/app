@@ -54,6 +54,18 @@
   clear-home of ANSI.SYS, bold as bright, and iCE colours. It draws box
   drawing and block characters to fill their cells, thus ANSI art has no gaps.
 
+  The app removes control characters and bracketed paste markers from the
+  text that you paste. Only text, tabs and line ends go to the remote. The
+  remote cannot put text on the clipboard (OSC 52) until you agree. A setting
+  in Settings, Terminal lets programs do this without a question. When you
+  tap a link from the remote (OSC 8), the app shows the address and asks
+  before it opens it. The app opens only http, https and mailto links.
+
+  The TCP serial bridge (Settings, Serial bridges) does not start without a
+  password. When you turn on the bridge, the app sets a random password and
+  shows it in the settings. A client must type the password before it can
+  use the modem.
+
   A terminal type (in Settings, and in each directory entry) sets the type of
   the terminal: xterm, ANSI-BBS (the terminal of a PC, in CP437, as SyncTERM
   is), RIPscrip, Avatar, Amiga ANSI, DEC VT52, VT100, VT102, VT220, VT320,
