@@ -34,6 +34,7 @@ struct SettingsView: View {
                 PeerSection(model: model)
             } else if model.settings.line == .sip {
                 sipSection
+                acceptSection
             }
             Section("Calls") {
                 if !model.settings.noLine {
@@ -77,6 +78,20 @@ struct SettingsView: View {
             Text(model.settings.anonymous
                  ? "Calls go straight to a SIP address from \"Anonymous\": in the Terminal, ATDsip:user@host (or ATDuser@host); voice calls too. Nothing is registered, and numbers can't be dialled without an account."
                  : "The provider must carry G.711 (PCMU/PCMA) to the phone network. A SIP address (ATDsip:user@host) is dialled as it is with an account too; the password only goes to the account's own server.")
+        }
+    }
+
+    /// the hosts that can call the modem (SIP), and what an empty list gives
+    @ViewBuilder private var acceptSection: some View {
+        Section {
+            TextField("Hosts that can call", text: $model.settings.acceptFrom)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+        } header: {
+            Text("Hosts that can call")
+        } footer: {
+            Text(model.settings.anonymous
+                 ? "Empty: all hosts can call. Or a list of addresses (192.0.2.10), networks (198.51.100.0/24) and host names, separated by commas: only these hosts can call."
+                 : "Empty: only the server's addresses can call. Some providers send calls from other hosts: add their addresses (192.0.2.10), networks (198.51.100.0/24) or host names, separated by commas. \"any\": all hosts can call.")
         }
     }
 

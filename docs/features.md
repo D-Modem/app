@@ -39,6 +39,13 @@
   - The SIP account. You can also paste `user:password@host`, as the
     `SIP_LOGIN` of dmodemd.
   - The acceptance of incoming calls, T.38, and the log levels.
+  - The hosts that can call the modem (`SIP_ACCEPT_FROM` of dmodemd). If
+    the list is empty and the app registers, only the addresses of the
+    registrar can call. If the list is empty and the app is anonymous, all
+    hosts can call. Some providers send calls from hosts that are not the
+    registrar. For such a provider, add their addresses (`192.0.2.10`),
+    networks (`198.51.100.0/24`) or host names. Separate the items with
+    commas. `any` lets all hosts call.
   - The AT commands that the app sends at the start (`ATX3` by default,
     because SIP has no dial tone).
   - The country, from the ITU list of 192 countries (the list of D-Modem,

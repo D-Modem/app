@@ -27,20 +27,28 @@ data class IspSettings(
     val complete: Boolean get() = number.isNotBlank()
 }
 
-private val Context.ispStore: DataStore<Preferences> by preferencesDataStore("isp")
+/** the ISP store's secret, sealed (SettingsSecrets): the ISP's password */
+private val ispPassword = SealedKey("password")
+
+private val Context.ispStore: DataStore<Preferences> by preferencesDataStore(
+    "isp",
+    // (the plain password of an older version: sealed once, its plain copy removed)
+    produceMigrations = { listOf(SealSecretsMigration(listOf(ispPassword))) },
+)
 
 class IspSettingsStore(private val context: Context) {
     private object K {
         val number = stringPreferencesKey("number")
         val user = stringPreferencesKey("user")
-        val password = stringPreferencesKey("password")
+        // (sealed: SettingsSecrets)
+        val password = ispPassword
         val init = stringPreferencesKey("init")
         val script = stringPreferencesKey("script")
         val dialIn = booleanPreferencesKey("dial_in")
     }
 
     val settings: Flow<IspSettings> = context.ispStore.data.map { p ->
-        IspSettings(p[K.number] ?: "", p[K.user] ?: "", p[K.password] ?: "", p[K.init] ?: "", p[K.script] ?: "", p[K.dialIn] ?: false)
+        IspSettings(p[K.number] ?: "", p[K.user] ?: "", K.password.read(p, SettingsSecrets.box), p[K.init] ?: "", p[K.script] ?: "", p[K.dialIn] ?: false)
     }
 
     /** what's stored now */
@@ -51,7 +59,7 @@ class IspSettingsStore(private val context: Context) {
         context.ispStore.edit { p ->
             p[K.number] = s.number.trim()
             p[K.user] = s.user.trim()
-            p[K.password] = s.password
+            K.password.write(p, s.password, SettingsSecrets.box)
             p[K.init] = s.initCommands.trim()
             p[K.script] = s.script.trim()
             p[K.dialIn] = s.dialIn

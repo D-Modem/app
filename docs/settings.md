@@ -11,12 +11,13 @@ This page lists each setting that the apps keep, from their code. [The app, scre
 | setting | key | kind | default | what it is |
 |---|---|---|---|---|
 | `user` | `user` | text | (empty) | The SIP account: user, password, registrar or proxy (host[:port]). |
-| `password` | `password` | text | (empty) | As above. |
+| `password` | `password_sealed` | text | (empty) | As above. |
 | `domain` | `domain` | text | (empty) | As above. |
 | `anonymous` | `sip_anonymous` | on/off | `false` | SIP with no account (anonymous): nothing registered, calls dialled to a SIP address as it is (sip:user@host, or user@host) from "Anonymous" &lt;sip:anonymous@anonymous.invalid&gt;, and calls that come straight to the phone's address taken; the account's fields are kept but not used. |
 | `sipPort` | `sip_port` | number | `5060` | The local SIP port. |
 | `listen` | `listen` | on/off | `false` | Register, and answer calls (RING on the DTE, ATA or ATS0=n). |
 | `t38` | `t38` | on/off | `true` | Fax calls may go over to T.38. |
+| `acceptFrom` | `sip_accept_from` | text | (empty) | The hosts that can call the modem, in addition to the registrar: addresses, networks (with /prefix) and host names, apart by commas; "any" for all the hosts (empty: only the registrar's addresses when it registers, all the hosts when it is anonymous). |
 | `country` | `country` | text | (empty) | The modem's country by name (empty: USA). |
 | `initCommands` | `init_commands` | text | `ATX3` | AT commands sent to the modem each time it starts (empty: none). |
 | `logLevel` | `log_level` | number | `0` | The modem's log level (0 errors .. 5), SIP's (0 none .. 4 the SIP messages). |
@@ -26,7 +27,7 @@ This page lists each setting that the apps keep, from their code. [The app, scre
 | `peerAddress` | `peer_address` | text | (empty) | The other phone to call: host[:port] on Wi-Fi, a paired phone's address on Bluetooth. |
 | `peerName` | `peer_name` | text | (empty) | The paired phone's name, to show. |
 | `peerPort` | `peer_port` | number | `5070` | The TCP port phones call each other on. |
-| `peerPin` | `peer_pin` | text | (empty) | The PIN between the two phones (empty: none): callers must know this phone's, ours answers the other's. |
+| `peerPin` | `peer_pin_sealed` | text | (empty) | The PIN between the two phones (empty: none): callers must know this phone's, ours answers the other's. |
 | `speaker` | `speaker` | on/off | `true` | The modem's speaker on the phone's: the dialling and the handshake heard (as ATM and ATL have it). |
 | `callTones` | `callTones` | on/off | `true` | The country's call progress tones (dial, ringing, busy, congestion) where the line has none of its own. |
 | `adaptiveAnswer` | `adaptiveAnswer` | on/off | `true` | Calls answered as fax or data by what they turn out to be (D-Modem's adaptive answer, AT+FAA=1): a fax machine's to the fax receiver, a modem's to the terminal. |
@@ -42,6 +43,8 @@ This page lists each setting that the apps keep, from their code. [The app, scre
 
 `line` is one of these values: `bluetooth`, `bt_modem`, `cell`, `none`, `serial_modem`, `sip`, `usb`, `wifi`.
 
+The app keeps the secrets (the keys that end in `_sealed`) encrypted with AES-GCM, under a key in the Android Keystore.
+
 ## iOS
 
 `ModemSettings` ([`ModemSettings.swift`](../ios/DModemKit/Sources/DModemKit/ModemSettings.swift)). The app keeps each setting as JSON, under the name of the setting. But the app keeps the secrets in the Keychain, under the name in the table.
@@ -55,6 +58,7 @@ This page lists each setting that the apps keep, from their code. [The app, scre
 | `sipPort` |  | number | `5060` | The local SIP port. |
 | `listen` |  | on/off | `false` | Register and take calls (on Wi-Fi: take the other phone's). |
 | `t38` |  | on/off | `true` | Fax calls may go over to T.38. |
+| `acceptFrom` |  | text | (empty) | The hosts that can call, in addition to the registrar: addresses, networks (with /prefix) and host names, apart by commas; "any" for all the hosts (empty: only the registrar's addresses when it registers, all the hosts when it is anonymous). |
 | `country` |  | text | (empty) | The modem's country (empty: USA). |
 | `initCommands` |  | text | `ATX3` | AT commands sent each time it starts (SIP has no dial tone: ATX3). |
 | `logLevel` |  | number | `0` | The modem's log level (0 errors .. 5), SIP's (0 none .. 4 the SIP messages). |

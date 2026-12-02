@@ -224,6 +224,18 @@ fun SettingsScreen(modifier: Modifier = Modifier, onOpenTerminal: () -> Unit = {
                             }
                             NumberField("Local SIP port", s.sipPort) { s = s.copy(sipPort = it) }
                             Toggle(if (s.anonymous) "Take incoming calls" else "Take incoming calls (register)", s.listen) { s = s.copy(listen = it) }
+                            Field("Hosts that can call", s.acceptFrom) { s = s.copy(acceptFrom = it) }
+                            Text(
+                                if (s.anonymous) {
+                                    "Empty: all hosts can call. Or a list of addresses (192.0.2.10), networks (198.51.100.0/24) " +
+                                        "and host names, separated by commas: only these hosts can call."
+                                } else {
+                                    "Empty: only the server's addresses can call. Some providers send calls from other hosts: " +
+                                        "add their addresses (192.0.2.10), networks (198.51.100.0/24) or host names, separated by commas. " +
+                                        "\"any\": all hosts can call."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             Toggle("Fax over T.38", s.t38) { s = s.copy(t38 = it) }
                             NumberField("SIP log level (0-4)", s.sipLogLevel) { s = s.copy(sipLogLevel = it.coerceIn(0, 4)) }
                         }
