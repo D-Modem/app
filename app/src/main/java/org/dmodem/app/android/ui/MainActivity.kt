@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
      * exported: only this app's notification) is acted on.
      */
     private fun handleCall(i: android.content.Intent?) {
-        if (i?.action in CALL_ACTION_NAMES && i?.component?.className != CALL_ACTIONS) {
+        if (!callActionAllowed(i?.action, i?.component?.className)) {
             org.dmodem.app.android.modem.ModemState.log.add("app: a call action not from the call's notification: nothing done")
             i?.action = null
             return
@@ -296,6 +296,17 @@ class MainActivity : ComponentActivity() {
 
         /** the alias of this activity (not exported) that the call's notification starts */
         const val CALL_ACTIONS = "org.dmodem.app.android.ui.CallActions"
+
+        /**
+         * True if an intent with [action] that started [component] (the class
+         * name of the activity or alias) may be acted on. A call action
+         * (open, answer, answer as a fax) is acted on only through the alias
+         * [CALL_ACTIONS], which is not exported: only this app's notification
+         * can start it. Other actions (the launcher, a USB adapter) are not
+         * call actions and always pass.
+         */
+        fun callActionAllowed(action: String?, component: String?): Boolean =
+            action !in CALL_ACTION_NAMES || component == CALL_ACTIONS
 
         private const val TAB_MODEM = 0
         private const val TAB_TERMINAL = 1

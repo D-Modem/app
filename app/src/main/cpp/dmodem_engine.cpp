@@ -82,6 +82,7 @@ extern "C" int dmodem_start(const dmodem_config *c)
 	cfg.listen = c->listen;
 	cfg.t38 = c->t38;
 	cfg.dns = str(c->dns);
+	cfg.accept_from = str(c->accept_from);
 	cfg.country = str(c->country);
 	cfg.data_file = str(c->data_file);
 	cfg.log_level = c->log_level;

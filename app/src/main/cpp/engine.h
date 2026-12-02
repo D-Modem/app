@@ -45,6 +45,12 @@ struct Config {
 	/* the DNS servers for SRV and NAPTR (addresses apart by commas),
 	   from the network Android has: it has no /etc/resolv.conf */
 	std::string dns;
+	/* the hosts that can call the modem, in addition to the registrar:
+	   addresses, networks (with /prefix) and host names, apart by
+	   commas or spaces; "any" for all the hosts.  Empty: only the
+	   registrar's addresses when it registers, all the hosts when it
+	   is anonymous (sip::Config's accept_from) */
+	std::string accept_from;
 	/* the modem's country (by name, empty: USA) */
 	std::string country;
 	/* what the pumps learn of the line over calls, kept in this file

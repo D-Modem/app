@@ -181,7 +181,8 @@ std::string str(JNIEnv *env, jstring s)
 /* NativeModem.nativeStart(): the app's end of the DTE's socket, or -1 */
 jint native_start(JNIEnv *env, jclass, jstring user, jstring password,
 		  jstring domain, jint sip_port, jboolean listen, jboolean t38,
-		  jstring dns, jstring country, jstring data_file,
+		  jstring dns, jstring accept_from, jstring country,
+		  jstring data_file,
 		  jint log_level, jint sip_log_level, jboolean peer,
 		  jint peer_lead_ms, jint usb_fd, jint usb_rate)
 {
@@ -194,6 +195,7 @@ jint native_start(JNIEnv *env, jclass, jstring user, jstring password,
 	cfg.listen = listen;
 	cfg.t38 = t38;
 	cfg.dns = str(env, dns);
+	cfg.accept_from = str(env, accept_from);
 	cfg.country = str(env, country);
 	cfg.data_file = str(env, data_file);
 	cfg.log_level = log_level;
@@ -250,7 +252,7 @@ jint native_usb_reset(JNIEnv *, jclass, jint fd)
 const JNINativeMethod methods[] = {
 	{ "nativeStart", "(Ljava/lang/String;Ljava/lang/String;"
 	  "Ljava/lang/String;IZZLjava/lang/String;Ljava/lang/String;"
-	  "Ljava/lang/String;IIZIII)I",
+	  "Ljava/lang/String;Ljava/lang/String;IIZIII)I",
 	  reinterpret_cast<void *>(native_start) },
 	{ "nativeStop", "()V", reinterpret_cast<void *>(native_stop) },
 	{ "nativeRunning", "()Z", reinterpret_cast<void *>(native_running) },

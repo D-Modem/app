@@ -101,7 +101,9 @@ def android():
     end = src.index(") {", start)
     fs = fields(src[start:end], r"val (?P<name>\w+): (?P<type>[\w?]+) = (?P<default>.*?),?$")
     keys = dict(re.findall(r"val (\w+) = \w+PreferencesKey\(\"([^\"]+)\"\)", src))
-    store = re.search(r'preferencesDataStore\("([^"]+)"\)', src).group(1)
+    # (a secret: sealed under "<name>_sealed", SealedSecrets.kt)
+    keys.update({k: v + "_sealed" for k, v in re.findall(r"val (\w+) = SealedKey\(\"([^\"]+)\"\)", src)})
+    store = re.search(r'preferencesDataStore\(\s*"([^"]+)"', src).group(1)
     consts = dict(re.findall(r"const val (\w+) = (\"[^\"]*\")", src))
     consts.update({"LogFormat." + k: v for k, v in
                    re.findall(r"const val (\w+) = (\"[^\"]*\")", read(LOGFORMAT))})
@@ -164,6 +166,8 @@ def page(problems):
             name, "`%s`" % key if key else "", kind(typ, default), cell(show_default(default, consts)),
             what(doc, first)))
     b += ["\n`line` is one of these values: %s.\n\n" % ", ".join("`%s`" % v.strip('"') for _, v in alines),
+          "The app keeps the secrets (the keys that end in `_sealed`) encrypted "
+          "with AES-GCM, under a key in the Android Keystore.\n\n",
           "## iOS\n\n",
           "`ModemSettings` ([`ModemSettings.swift`](../%s)). The app keeps "
           "each setting as JSON, under the name of the setting. But the app "

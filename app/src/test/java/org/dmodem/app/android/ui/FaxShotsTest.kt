@@ -20,6 +20,7 @@ import org.dmodem.app.android.modem.ModemState
 import org.dmodem.app.android.settings.ModemSettings
 import org.dmodem.app.android.settings.SettingsStore
 import kotlinx.coroutines.runBlocking
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,12 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class FaxShotsTest {
+
+    /** the settings' secrets sealed with no Keystore (Robolectric has none) */
+    @Before
+    fun plainSecrets() {
+        org.dmodem.app.android.settings.SettingsSecrets.box = org.dmodem.app.android.ssh.PlainBox()
+    }
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
