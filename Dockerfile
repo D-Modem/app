@@ -92,7 +92,7 @@ RUN . /etc/java-proxy.sh \
 FROM toolchain AS build
 ARG TASK=assembleDebug
 COPY . .
-RUN test -f external/d-modem-re/CMakeLists.txt && test -f external/proot/src/GNUmakefile \
+RUN test -f external/D-Modem/CMakeLists.txt && test -f external/proot/src/GNUmakefile \
     || { echo "the submodules aren't checked out: git submodule update --init --recursive" >&2; exit 1; }
 RUN . /etc/java-proxy.sh \
  && echo "sdk.dir=$ANDROID_HOME" > local.properties \

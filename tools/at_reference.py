@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DMODEM = os.path.join(ROOT, "external", "d-modem-re")
+DMODEM = os.path.join(ROOT, "external", "D-Modem")
 SOURCE = os.path.join(DMODEM, "docs", "at_commands.pdf")
 ASSET = os.path.join(ROOT, "app", "src", "main", "assets", "docs", "at_commands.pdf")
 README = os.path.join(ROOT, "app", "src", "main", "assets", "docs", "README.md")
@@ -38,7 +38,7 @@ def commit():
 def main():
     """Copy (or with --check, compare) the PDF; 1 when --check finds it stale."""
     if not os.path.exists(SOURCE):
-        sys.exit(f"{SOURCE} not found: git submodule update --init external/d-modem-re")
+        sys.exit(f"{SOURCE} not found: git submodule update --init external/D-Modem")
     new = read(SOURCE)
     if new == read(ASSET):
         print("AT command reference: up to date")

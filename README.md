@@ -2,6 +2,8 @@
 
 # D-Modem app
 
+[![part of D-Modem suite](https://raw.githubusercontent.com/D-Modem/brand/main/badges/d-modem-suite.svg)](https://github.com/D-Modem)
+
 Android/iOS app: V.92 over a SIP call.
 
 The app is a V.92/V.90/V.91, V.34 and class 1 fax modem. Its telephone

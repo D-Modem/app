@@ -10,7 +10,7 @@
 #
 #    Without FILEs, git's tracked *.kt, *.kts, *.swift, *.py, *.sh, *.c,
 #    *.cpp and *.h outside external/.  C and C++ go to D-Modem's own
-#    check (external/d-modem-re/cmake/doc_check.py), the same rule.
+#    check (external/D-Modem/cmake/doc_check.py), the same rule.
 #    Prints each undocumented function as file:line and exits 1 if there
 #    are any.
 #
@@ -26,7 +26,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RE_CHECK = os.path.join(ROOT, "external", "d-modem-re", "cmake", "doc_check.py")
+RE_CHECK = os.path.join(ROOT, "external", "D-Modem", "cmake", "doc_check.py")
 C_EXTS = (".c", ".cpp", ".h", ".hpp")
 EXTS = (".kt", ".kts", ".swift", ".py", ".sh") + C_EXTS
 
@@ -163,7 +163,7 @@ def main(argv):
     rc = 1 if total else 0
     if c_files:
         if not os.path.exists(RE_CHECK):
-            print("%s: missing (git submodule update --init external/d-modem-re)" % RE_CHECK)
+            print("%s: missing (git submodule update --init external/D-Modem)" % RE_CHECK)
             return 1
         r = subprocess.run([sys.executable, RE_CHECK, ROOT] + c_files, cwd=ROOT)
         rc = rc or r.returncode

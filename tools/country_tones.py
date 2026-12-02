@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Neo-Desktop
 """The countries' tones for the apps' shared Kotlin, from D-Modem's
-table (external/d-modem-re/dsp/tones.cpp: the ITU's list of national
+table (external/D-Modem/dsp/tones.cpp: the ITU's list of national
 networks' tones, after E.180): each country's ringing, dial, busy and
 congestion tones, and the table's other names of them.
 
@@ -16,7 +16,7 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "..", "external", "d-modem-re", "dsp", "tones.cpp")
+SRC = os.path.join(HERE, "..", "external", "D-Modem", "dsp", "tones.cpp")
 
 TONE = r"\{\s*(-?\d+),\s*(-?\d+),\s*([\d.]+)f,\s*(\d+),\s*\{([^}]*)\}\s*\}"
 COUNTRY = re.compile(
