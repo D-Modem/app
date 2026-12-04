@@ -84,8 +84,10 @@ If the submodule is not there, the build stops. Run
 `.github/workflows/d-modem-bump.yml` keeps the submodule on the main of
 D-Modem. It starts when the main branch of D-Modem changes, each day, or
 when you start it manually. It opens a pull request
-that moves the submodule. The AT command reference moves with it. The workflow does not merge the pull
-request: a person reviews it and merges it when CI passes. The workflow needs a `DMODEM_BUMP_TOKEN` secret (its header gives
+that moves the submodule. The AT command reference moves with it. The workflow then waits for the
+checks of the pull request. If all of them pass, it merges the pull request.
+Thus the app, and its AT command reference, follow the main of D-Modem with no
+person. If a check fails, the pull request stays open for a person. The workflow needs a `DMODEM_BUMP_TOKEN` secret (its header gives
 the necessary permissions).
 
 The signing keys come from the environment: `ANDROID_KEYSTORE_FILE` (a PKCS12

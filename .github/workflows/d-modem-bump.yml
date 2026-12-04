@@ -14,11 +14,14 @@
 # and the gh steps get the token: the checkout keeps no credentials
 # (persist-credentials: false).
 #
-# The workflow does not merge the pull request. A person reviews it and
-# merges it when Android's checks pass. (To merge it with no person again,
-# make Android's checks required on main and turn on GitHub's auto-merge
-# for the pull request; with no required checks, auto-merge merges at
-# once, before the checks run.)
+# The workflow then waits for the checks of the pull request (Android,
+# Apple, CodeQL and the others). If all of them pass, it squash-merges the
+# pull request. Thus the app, and its AT command reference, follow D-Modem's
+# main with no person. If a check fails, the workflow does not merge: the
+# run fails, and the pull request stays open for a person.
+# (The workflow waits itself, not with GitHub's auto-merge: auto-merge needs
+# required checks on main, and the checks of Android and Apple do not run
+# on a pull request that changes only docs.)
 name: D-Modem bump
 
 on:
@@ -43,7 +46,8 @@ jobs:
   bump:
     runs-on: ubuntu-24.04
     # (a hung step ends here, not at GitHub's 6 hours)
-    timeout-minutes: 15
+    # (the bump, then the checks of the pull request: about 15 minutes)
+    timeout-minutes: 90
     steps:
       - name: Token present
         env:
@@ -115,7 +119,7 @@ jobs:
           NEW: ${{ steps.bump.outputs.new }}
           LOG: ${{ steps.bump.outputs.log }}
         run: |
-          body=$(printf 'Moves `external/D-Modem` to D-Modem main: [`%s..%s`](https://github.com/D-Modem/D-Modem/compare/%s...%s)\n\n```\n%s\n```\n\nOpened by the D-Modem bump workflow (`.github/workflows/d-modem-bump.yml`). Review it and merge it when the checks pass.\n' \
+          body=$(printf 'Moves `external/D-Modem` to D-Modem main: [`%s..%s`](https://github.com/D-Modem/D-Modem/compare/%s...%s)\n\n```\n%s\n```\n\nOpened by the D-Modem bump workflow (`.github/workflows/d-modem-bump.yml`). It merges this pull request when all the checks pass. If a check fails, it stays open for a person.\n' \
             "${OLD:0:7}" "${NEW:0:7}" "$OLD" "$NEW" "$LOG")
           title="Bump D-Modem to ${NEW:0:7}"
           pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
@@ -126,3 +130,25 @@ jobs:
             pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           fi
           echo "number=$pr" >> "$GITHUB_OUTPUT"
+
+      # the checks of the pull request: they can take some seconds to start, then all of them must pass
+      - name: Merge when the checks pass
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
+          PR: ${{ steps.pr.outputs.number }}
+          NEW: ${{ steps.bump.outputs.new }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh pr view "$PR" --json statusCheckRollup --jq '.statusCheckRollup | length')
+            [ "$n" -gt 0 ] && break
+            sleep 10
+          done
+          sleep 60
+          if ! gh pr checks "$PR" --watch --interval 30; then
+            echo "::error::A check of pull request #$PR failed: it stays open for a person"
+            exit 1
+          fi
+          # the head must still be this run's commit (a newer push gets its own run)
+          gh pr merge "$PR" --squash --match-head-commit "$(git rev-parse HEAD)" \
+            --subject "Bump D-Modem to ${NEW:0:7} (#$PR)"
