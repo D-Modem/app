@@ -74,11 +74,17 @@ comment (and fails).
 
 CI (`.github/workflows/android.yml`) runs all three, and that check.
 
+The AT command reference in the app is not in git. Each build copies
+`docs/at_commands.pdf` from the D-Modem submodule (`external/D-Modem`) into
+the assets of the app (the `atReference` tasks in `app/build.gradle.kts`).
+Thus the manual is always the manual of the modem core that the app builds.
+If the submodule is not there, the build stops. Run
+`git submodule update --init external/D-Modem`.
+
 `.github/workflows/d-modem-bump.yml` keeps the submodule on the main of
 D-Modem. It starts when the main branch of D-Modem changes, each day, or
 when you start it manually. It opens a pull request
-that moves the submodule, with the AT command reference in the assets of the
-app (`tools/at_reference.py`). The workflow does not merge the pull
+that moves the submodule. The AT command reference moves with it. The workflow does not merge the pull
 request: a person reviews it and merges it when CI passes. The workflow needs a `DMODEM_BUMP_TOKEN` secret (its header gives
 the necessary permissions).
 

@@ -1,5 +1,5 @@
-# docs: every function documented (tools/doc_check.py), and the app's AT
-#   command reference D-Modem's (tools/at_reference.py).
+# docs: every function documented (tools/doc_check.py).  (The app's AT
+#   command reference is D-Modem's: the build copies it from the submodule.)
 # build: the APK (all four ABIs), the unit tests and lint.
 # native: the native engine on the runner against a dmodemd over loopback
 #   SIP (native-test).
@@ -71,9 +71,6 @@ jobs:
 
       - name: Every function documented
         run: python3 tools/doc_check.py
-
-      - name: The AT command reference is D-Modem's
-        run: python3 tools/at_reference.py --check
 
   build:
     runs-on: ubuntu-24.04

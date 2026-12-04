@@ -1,6 +1,7 @@
 # D-Modem bump: moves the external/D-Modem submodule to D-Modem's
-# latest main, with the AT command reference that comes with it (the
-# app's assets' copy, tools/at_reference.py), and opens (or updates) a pull request for it.
+# latest main, and opens (or updates) a pull request for it. The AT
+# command reference comes with it: the app's build copies the manual from
+# the submodule (app/build.gradle.kts).
 # Daily, by hand (Actions > D-Modem bump >
 # Run workflow), or from D-Modem (a repository_dispatch of type
 # "d-modem-main", for when its main changes).
@@ -11,8 +12,7 @@
 # token opens starts no other workflow, so Android's checks would never
 # run on it. Without the secret the run says so and stops. Only the push
 # and the gh steps get the token: the checkout keeps no credentials
-# (persist-credentials: false), thus the steps that run D-Modem's code
-# (tools/at_reference.py) do not see it.
+# (persist-credentials: false).
 #
 # The workflow does not merge the pull request. A person reviews it and
 # merges it when Android's checks pass. (To merge it with no person again,
@@ -79,7 +79,6 @@ jobs:
             exit 0
           fi
           git -C external/D-Modem checkout --quiet "$new"
-          python3 tools/at_reference.py
           echo "changed=true" >> "$GITHUB_OUTPUT"
           {
             echo 'log<<EOF'
@@ -98,9 +97,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add external/D-Modem app/src/main/assets/docs
+          git add external/D-Modem
           git commit -m "Bump D-Modem to ${NEW:0:7}" \
-            -m "external/D-Modem: ${OLD:0:7} -> ${NEW:0:7} (D-Modem's main), and its AT command reference." \
+            -m "external/D-Modem: ${OLD:0:7} -> ${NEW:0:7} (D-Modem's main), with its AT command reference." \
             -m "Signed-off-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
           # (the token for this push only, as actions/checkout passes it; not written to .git/config)
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
