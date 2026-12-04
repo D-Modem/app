@@ -242,6 +242,46 @@ tasks.withType<Test>().configureEach {
     if (System.getenv("CI") != null) testLogging { events("started", "failed", "skipped") }
 }
 
+// The AT command reference (docs/at_commands.pdf in the app's assets): D-Modem's own manual, the one of the
+// core in external/D-Modem, copied at each build. The app has no copy of its own in git, thus the manual in
+// the app is always the manual of the core that the app builds.
+
+/** Copies D-Modem's AT command reference (its docs/at_commands.pdf) into a generated assets directory. */
+abstract class AtReferenceTask : DefaultTask() {
+    /** D-Modem's PDF (external/D-Modem/docs/at_commands.pdf), or no file when the submodule is not there */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val source: ConfigurableFileCollection
+
+    /** the generated assets directory: the PDF goes to docs/at_commands.pdf in it */
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    /** Copies the PDF, or stops the build when the D-Modem submodule is not there. */
+    @TaskAction
+    fun copy() {
+        val pdf = source.files.singleOrNull()?.takeIf { it.isFile }
+            ?: throw GradleException(
+                "D-Modem's AT command reference (external/D-Modem/docs/at_commands.pdf) is not there: " +
+                    "git submodule update --init external/D-Modem",
+            )
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        pdf.copyTo(out.resolve("docs/at_commands.pdf"))
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val task = tasks.register<AtReferenceTask>("atReference$name") {
+            description = "Copies D-Modem's AT command reference into the $name assets"
+            source.from(rootProject.file("external/D-Modem/docs/at_commands.pdf"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, AtReferenceTask::outputDir)
+    }
+}
+
 // proot and its loader for the local shell's Linux (native-proot/build.sh: Termux's proot, external/proot)
 val prootAbis = appAbis
 val buildProot = tasks.register("buildProot") {

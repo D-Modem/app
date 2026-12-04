@@ -331,8 +331,9 @@
 - **Log**: the log of the modem and of SIP (Copy copies all of it).
 - **AT commands** (Settings, AT commands, and the menu of the terminal): the
   AT command reference. This is the manual of D-Modem
-  (`docs/at_commands.pdf`, the A5 edition) in the app
-  (`app/src/main/assets/docs`). The app shows its pages with a zoom. You can
+  (`docs/at_commands.pdf`, the A5 edition). Each build copies it from the
+  D-Modem submodule into the assets of the app. Thus the manual is always
+  the manual of the modem core in the app. The app shows its pages with a zoom. You can
   also open it in the PDF app of the phone, for its search and the links of
   its contents.
 - **Back**: from all other tabs, Back goes to Home. On Home, the app goes to
