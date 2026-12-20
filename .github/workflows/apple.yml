@@ -38,7 +38,7 @@ jobs:
     # (a hung test ends here, not at GitHub's 6 hours)
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -46,20 +46,20 @@ jobs:
       # cmake/download.cmake), kept here, so that a build does not
       # download them from GitHub each time
       - name: Download cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('cmake/download.cmake', 'app/src/main/cpp/usb/libusb.cmake', 'native-ssh/cmake/BundledLibssh.cmake') }}
       - name: Use the download cache
         run: echo "DMODEM_DOWNLOAD_CACHE=$GITHUB_WORKSPACE/dl-cache" >> "$GITHUB_ENV"
 
-      # (Homebrew's downloads cached: .github/actions/brew)
+      # (Homebrew's downloads cached: the brew action of D-Modem/.github)
       - name: Ninja, XcodeGen
-        uses: ./.github/actions/brew
+        uses: D-Modem/.github/actions/brew@main
         with:
           packages: ninja xcodegen
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"

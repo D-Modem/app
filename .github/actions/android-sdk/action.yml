@@ -39,7 +39,7 @@ runs:
 
     - id: restore
       if: steps.key.outputs.any == 'true'
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.key.outputs.dirs }}
         key: ${{ steps.key.outputs.key }}
@@ -55,7 +55,7 @@ runs:
         for i in 1 2 3; do "$sdk" $PKGS && break; [ $i = 3 ] && exit 1; sleep $((i * 10)); done
 
     - if: steps.key.outputs.any == 'true' && steps.restore.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       continue-on-error: true
       with:
         path: ${{ steps.key.outputs.dirs }}

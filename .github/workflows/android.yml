@@ -11,7 +11,7 @@
 #   request (its R8 build is the slow one; build's debug APK is what a
 #   pull request is tried with).
 #
-# Packages: apt's downloads are cached (.github/actions/apt), keyed on
+# Packages: apt's downloads are cached (the apt action of D-Modem/.github), keyed on
 # the runner image and the package list. The Android SDK packages that
 # the image does not have (CMake, the emulator's system image) are cached
 # the same way (.github/actions/android-sdk). Gradle's downloads
@@ -65,7 +65,7 @@ jobs:
     # (a hung test ends here, not at GitHub's 6 hours)
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -77,7 +77,7 @@ jobs:
     # (a hung test ends here, not at GitHub's 6 hours)
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -85,14 +85,14 @@ jobs:
       # cmake/download.cmake), kept here, so that a build does not
       # download them from GitHub each time
       - name: Download cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('cmake/download.cmake', 'app/src/main/cpp/usb/libusb.cmake', 'native-ssh/cmake/BundledLibssh.cmake') }}
       - name: Use the download cache
         run: echo "DMODEM_DOWNLOAD_CACHE=$GITHUB_WORKSPACE/dl-cache" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -105,7 +105,7 @@ jobs:
           packages: ndk;${{ env.NDK_VERSION }} cmake;${{ env.CMAKE_VERSION }} platforms;android-37.0
 
       - name: OpenSSH, PuTTY, mksh (the interop tests), gawk (proot's build)
-        uses: ./.github/actions/apt
+        uses: D-Modem/.github/actions/apt@main
         with:
           packages: openssh-client openssh-server putty-tools gawk mksh
           recommends: 'true'
@@ -161,7 +161,7 @@ jobs:
     # anything else (a pull request) none, so the repository's debug key
     environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -169,14 +169,14 @@ jobs:
       # cmake/download.cmake), kept here, so that a build does not
       # download them from GitHub each time
       - name: Download cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('cmake/download.cmake', 'app/src/main/cpp/usb/libusb.cmake', 'native-ssh/cmake/BundledLibssh.cmake') }}
       - name: Use the download cache
         run: echo "DMODEM_DOWNLOAD_CACHE=$GITHUB_WORKSPACE/dl-cache" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -189,7 +189,7 @@ jobs:
           packages: ndk;${{ env.NDK_VERSION }} cmake;${{ env.CMAKE_VERSION }} platforms;android-37.0
 
       - name: gawk (proot's build)
-        uses: ./.github/actions/apt
+        uses: D-Modem/.github/actions/apt@main
         with:
           packages: gawk
 
@@ -231,7 +231,7 @@ jobs:
     # (a hung test ends here, not at GitHub's 6 hours)
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -239,7 +239,7 @@ jobs:
       # cmake/download.cmake), kept here, so that a build does not
       # download them from GitHub each time
       - name: Download cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('cmake/download.cmake', 'app/src/main/cpp/usb/libusb.cmake', 'native-ssh/cmake/BundledLibssh.cmake') }}
@@ -247,7 +247,7 @@ jobs:
         run: echo "DMODEM_DOWNLOAD_CACHE=$GITHUB_WORKSPACE/dl-cache" >> "$GITHUB_ENV"
 
       - name: Packages
-        uses: ./.github/actions/apt
+        uses: D-Modem/.github/actions/apt@main
         with:
           packages: cmake ninja-build g++ libssl-dev libgtest-dev
 
@@ -312,7 +312,7 @@ jobs:
     # (a hung test ends here, not at GitHub's 6 hours)
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -320,14 +320,14 @@ jobs:
       # cmake/download.cmake), kept here, so that a build does not
       # download them from GitHub each time
       - name: Download cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('cmake/download.cmake', 'app/src/main/cpp/usb/libusb.cmake', 'native-ssh/cmake/BundledLibssh.cmake') }}
       - name: Use the download cache
         run: echo "DMODEM_DOWNLOAD_CACHE=$GITHUB_WORKSPACE/dl-cache" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -335,7 +335,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
 
       - name: gawk (proot's build)
-        uses: ./.github/actions/apt
+        uses: D-Modem/.github/actions/apt@main
         with:
           packages: gawk
 
