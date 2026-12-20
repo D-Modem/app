@@ -22,6 +22,9 @@
 # (The workflow waits itself, not with GitHub's auto-merge: auto-merge needs
 # required checks on main, and the checks of Android and Apple do not run
 # on a pull request that changes only docs.)
+#
+# The steps are in the shared D-Modem bump workflow (D-Modem/.github,
+# d-modem-bump.yml).
 name: D-Modem bump
 
 on:
@@ -31,124 +34,14 @@ on:
     types: [d-modem-main]
   workflow_dispatch:
 
-# (one bump at a time: a second waits for the first)
-concurrency:
-  group: d-modem-bump
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
-env:
-  BRANCH: bot/d-modem-bump
-
 jobs:
   bump:
-    runs-on: ubuntu-24.04
-    # (a hung step ends here, not at GitHub's 6 hours)
-    # (the bump, then the checks of the pull request: about 15 minutes)
-    timeout-minutes: 90
-    steps:
-      - name: Token present
-        env:
-          TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::No DMODEM_BUMP_TOKEN secret (see this workflow's header)"
-            exit 1
-          fi
-
-      # main as it is now, not the commit the event names: a run that waited for the one before it
-      # (concurrency) builds on the main that the earlier run merged into, and does not conflict with it
-      # (the workflow's read-only token, not kept in .git/config: D-Modem's code runs next)
-      - uses: actions/checkout@v6
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: false
-
-      # only the D-Modem submodule (proot stays where it is)
-      - name: D-Modem's latest main
-        id: bump
-        run: |
-          git submodule update --init external/D-Modem
-          old=$(git -C external/D-Modem rev-parse HEAD)
-          git -C external/D-Modem fetch --quiet origin main
-          new=$(git -C external/D-Modem rev-parse FETCH_HEAD)
-          echo "old=$old" >> "$GITHUB_OUTPUT"
-          echo "new=$new" >> "$GITHUB_OUTPUT"
-          if [ "$old" = "$new" ]; then
-            echo "Already at D-Modem main ${new:0:7}"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git -C external/D-Modem checkout --quiet "$new"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          {
-            echo 'log<<EOF'
-            git -C external/D-Modem log --oneline --no-merges "$old..$new" | head -50
-            echo 'EOF'
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Commit and push
-        id: commit
-        if: steps.bump.outputs.changed == 'true'
-        env:
-          OLD: ${{ steps.bump.outputs.old }}
-          NEW: ${{ steps.bump.outputs.new }}
-          TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH"
-          git add external/D-Modem
-          git commit -m "Bump D-Modem to ${NEW:0:7}" \
-            -m "external/D-Modem: ${OLD:0:7} -> ${NEW:0:7} (D-Modem's main), with its AT command reference." \
-            -m "Signed-off-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
-          # (the token for this push only, as actions/checkout passes it; not written to .git/config)
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push --force origin "$BRANCH"
-
-      - name: Pull request
-        id: pr
-        if: steps.bump.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
-          OLD: ${{ steps.bump.outputs.old }}
-          NEW: ${{ steps.bump.outputs.new }}
-          LOG: ${{ steps.bump.outputs.log }}
-        run: |
-          body=$(printf 'Moves `external/D-Modem` to D-Modem main: [`%s..%s`](https://github.com/D-Modem/D-Modem/compare/%s...%s)\n\n```\n%s\n```\n\nOpened by the D-Modem bump workflow (`.github/workflows/d-modem-bump.yml`). It merges this pull request when all the checks pass. If a check fails, it stays open for a person.\n' \
-            "${OLD:0:7}" "${NEW:0:7}" "$OLD" "$NEW" "$LOG")
-          title="Bump D-Modem to ${NEW:0:7}"
-          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
-          if [ -n "$pr" ]; then
-            gh pr edit "$pr" --title "$title" --body "$body"
-          else
-            gh pr create --base main --head "$BRANCH" --title "$title" --body "$body"
-            pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
-          fi
-          echo "number=$pr" >> "$GITHUB_OUTPUT"
-
-      # the checks of the pull request: they can take some seconds to start, then all of them must pass
-      - name: Merge when the checks pass
-        if: steps.bump.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
-          PR: ${{ steps.pr.outputs.number }}
-          NEW: ${{ steps.bump.outputs.new }}
-        run: |
-          for i in $(seq 1 30); do
-            n=$(gh pr view "$PR" --json statusCheckRollup --jq '.statusCheckRollup | length')
-            [ "$n" -gt 0 ] && break
-            sleep 10
-          done
-          sleep 60
-          if ! gh pr checks "$PR" --watch --interval 30; then
-            echo "::error::A check of pull request #$PR failed: it stays open for a person"
-            exit 1
-          fi
-          # the head must still be this run's commit (a newer push gets its own run)
-          gh pr merge "$PR" --squash --match-head-commit "$(git rev-parse HEAD)" \
-            --subject "Bump D-Modem to ${NEW:0:7} (#$PR)"
+    uses: D-Modem/.github/.github/workflows/d-modem-bump.yml@main
+    with:
+      auto-merge: true
+      commit-note: with its AT command reference
+    secrets:
+      token: ${{ secrets.DMODEM_BUMP_TOKEN }}
