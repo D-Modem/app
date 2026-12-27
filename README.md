@@ -51,9 +51,12 @@ are in [docs/building.md](docs/building.md).
 
 The documentation is also a website, [d-modem.github.io/app](https://d-modem.github.io/app/). It has reference pages that are made from the code.
 
-[docs/](docs/README.md) gives information about the lines of the modem, fax,
-voice calls, adapters and phone lines, each screen of the app, the build for
-Android and iOS, and the source layout.
+[docs/](docs/README.md) has these topics:
+
+- The modem, fax, voice calls, adapters and phone lines
+- Each screen of the app
+- The build for Android and iOS
+- The source layout
 
 ## The D-Modem suite
 
@@ -61,15 +64,16 @@ Android and iOS, and the source layout.
 | --- | --- |
 | [D-Modem](https://github.com/D-Modem/D-Modem) | The open V.92 softmodem: dmodemd, libdmodem and the Asterisk, FreeSWITCH and ARI modules |
 | [app](https://github.com/D-Modem/app) | The D-Modem app for Android and iOS: a dial-up modem on a SIP call |
-| [gui](https://github.com/D-Modem/gui) | D-Modem on the desktop: one Win32 app for Windows, macOS and Linux |
+| [gui](https://github.com/D-Modem/gui) | The D-Modem desktop app for Windows, macOS, Linux and Haiku, with the modem built in |
 | [hardware](https://github.com/D-Modem/hardware) | pico-serial: RP2040 serial adapters and phone-line USB sticks |
 | [login](https://github.com/D-Modem/login) | dmodem-login: the login, menu and LDAP provider for dial-up callers |
-| [bbs](https://github.com/D-Modem/bbs) | A bulletin board for telnet, SSH, TN3270 and modem callers |
-| [brand](https://github.com/D-Modem/brand) | Logos, colours, type and the naming guide |
+| [bbs](https://github.com/D-Modem/bbs) | A bulletin board for telnet, SSH, TN3270, TN5250 and modem callers |
+| [pbx](https://github.com/D-Modem/pbx) | D-PBX: a telephone system for modems, fax, dial-up providers and bulletin boards |
+| [brand](https://github.com/D-Modem/brand) | Logos, colours, type, the naming guide and the shared website theme |
 
 ## Licence
 
 GNU Affero General Public License version 3 only ([COPYING](COPYING)), or a
-commercial licence from the D-Modem Authors ([COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)), as
-D-Modem (see its LICENSING.md for the parts it fetches: libre is
-BSD-3-Clause, Mbed TLS Apache-2.0). Contributions come with a contributor agreement ([CONTRIBUTING.md](CONTRIBUTING.md)).
+commercial licence from the D-Modem Authors ([COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)), the same as
+D-Modem. The build downloads libre (BSD-3-Clause) and Mbed TLS (Apache-2.0).
+LICENSING.md of D-Modem gives the details. Contributions come with a contributor agreement ([CONTRIBUTING.md](CONTRIBUTING.md)).
