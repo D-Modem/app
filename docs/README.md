@@ -11,4 +11,4 @@
 - [The iOS app](ios.md): how to build and run the app on iPhone and iPad
 - [Source layout](layout.md)
 - [The AT command reference](building.md), shown in the app: each build copies it from the D-Modem submodule
-- [Documentation style](STYLE.md): the rules for ASD-STE100 Simplified Technical English
+- [Documentation style](STYLE.md): the rules for Simplified Technical English
