@@ -190,4 +190,51 @@ class Vt320Test {
         t.send("\u001bc")
         assertNull(t.glyphFor(SoftFont.BASE + 0x21))
     }
+
+    /** DECRSPS: a DECCIR or DECTABSR report given back restores what it told */
+    @Test
+    fun presentationStateRestored() {
+        val t = term(TerminalProfiles.VT340)
+        for (report in listOf("2;5;1;K;A;@;0;2;N;BAAA", "3;20;1;@;@;H;1;2;N;0AAA", "1;1;1;D;@;D;0;2;B;BAB%5")) {
+            t.send("\u001bP1\$t$report\u001b\\\u001b[1\$w")
+            assertEquals("\u001bP1\$u$report\u001b\\", taken())
+        }
+        t.send("\u001bP2\$t4/7/99\u001b\\\u001b[2\$w")
+        assertEquals("\u001bP2\$u4/7\u001b\\", taken())
+        // one cut short, or with characters where numbers belong, changes nothing
+        t.send("\u001b[2;3H\u001bP1\$t1;1;1;@\u001b\\\u001bP1\$t1;x;1;@;@;@;0;2;N;BAAA\u001b\\\u001b[6n")
+        assertEquals("\u001b[2;3R", taken())
+    }
+
+    /** ESC % @ and ESC % G: the host's choice of the 8-bit sets or UTF-8, until RIS or the user's own */
+    @Test
+    fun codingSystems() {
+        val t = term(TerminalProfiles.VT220)
+        t.send("\u00c3\u00a9\u001b%@\u00e9\u001b%G\u00c3\u00a9")
+        assertEquals("ééé", t.line(0).text())
+        t.send("\u001b%@\u001bc\u00c3\u00a9")
+        assertEquals("é", t.line(0).text())
+        t.send("\u001b%@")
+        assertEquals(TermCharset.LATIN1, t.decoder.charset)
+        t.decoder.charset = TermCharset.UTF8
+        assertEquals(TermCharset.UTF8, t.decoder.charset)
+        // a profile with its own character set keeps it
+        val bbs = term(TerminalProfiles.ANSI_BBS)
+        bbs.decoder.charset = TermCharset.CP437
+        bbs.send("\u001b%G")
+        assertEquals(TermCharset.CP437, bbs.decoder.charset)
+    }
+
+    /** SPA and EPA guard characters from DECSED, and with ERM reset from ED, EL and ECH too */
+    @Test
+    fun guardedAreas() {
+        val t = term()
+        t.send("abcdef\u001b[1;2H\u001bV\u001b[1;3H\u001bW\u001b[?2J")
+        assertEquals(" bc", t.line(0).text())
+        t.send("\u001b[1;1Habcdef\u001b[1;2H\u001bV\u001b[1;3H\u001bW\u001b[6l\u001b[2K\u001b[1;1H\u001b[9X\u001b[2J\u001b[6\$p")
+        assertEquals(" bc", t.line(0).text())
+        assertEquals("\u001b[6;2\$y", taken())
+        t.send("\u001b[6h\u001b[2J")
+        assertEquals("", t.line(0).text())
+    }
 }

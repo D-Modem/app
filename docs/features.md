@@ -87,7 +87,8 @@
   sequences and graphics of the VT52 (and the VT52 mode of a VT100), the UK
   character set, the keyboard LEDs and parameter reports, and a printer port
   (from the VT102). The app saves the output of the printer port to a text
-  file.
+  file. The host can print a line, the page, the scrolling region or all
+  the pages (DECPEX, DECPFF).
 
   The VT220 and VT320 add these items:
   - G0-G3 with their locking and single shifts.
@@ -97,7 +98,10 @@
   - Protected characters with selective erase (DECSCA, DECSED, DECSEL).
   - The conformance level (DECSCL).
   - The printer, keyboard and user-defined key status reports.
-  - The cursor and tab stop reports (DECCIR, DECTABSR).
+  - The cursor and tab stop reports (DECCIR, DECTABSR), and their restoration
+    (DECRSPS).
+  - The selection of the 8-bit sets or UTF-8 by the host (`ESC % @`, `ESC % G`).
+  - Guarded areas and the erasure mode (SPA, EPA, ERM), from the VT320.
   - The preferred supplemental set.
   - User-defined keys (DECUDK: Shift with F6-F20).
   - Soft characters (DECDLD: the glyphs of the host, drawn from its bitmaps).

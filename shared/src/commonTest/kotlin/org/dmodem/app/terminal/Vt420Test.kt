@@ -165,4 +165,32 @@ class Vt420Test {
         assertEquals(0xffff0000.toInt(), t.colorOverride(256))
         assertEquals(0xff00ff00.toInt(), t.colorOverride(257))
     }
+
+    /** BS, HT, HPA, CHA, VPA and CBT keep to the margins, the last four in origin mode */
+    @Test
+    fun formatInMargins() {
+        val t = term(cols = 20, rows = 2)
+        t.send("\u001b[?69h\u001b[5;12s\u001b[1;6H\b\b\b")
+        assertEquals(4, t.cursorX)
+        t.send("\t\t\t")
+        assertEquals(11, t.cursorX)
+        // right of the margins, the whole screen
+        t.send("\u001b[1;14H\t")
+        assertEquals(16, t.cursorX)
+        t.send("\t")
+        assertEquals(19, t.cursorX)
+        t.send("\u001b[?6h\u001b[3`")
+        assertEquals(6, t.cursorX)
+        t.send("\u001b[2d")
+        assertEquals(6 to 1, t.cursorX to t.cursorY)
+        t.send("\u001b[4G")
+        assertEquals(7 to 1, t.cursorX to t.cursorY)
+        // the reports count as CUP does, so DECRSPS puts the cursor back in its place
+        t.send("\u001b[6n\u001b[1\$w")
+        assertEquals("\u001b[2;4R\u001bP1\$u2;4;1;@;@;A;0;2;L;BBAA\u001b\\", taken())
+        t.send("\u001b[H\u001bP1\$t2;4;1;@;@;A;0;2;L;BBAA\u001b\\")
+        assertEquals(7 to 1, t.cursorX to t.cursorY)
+        t.send("\u001b[9Z")
+        assertEquals(4, t.cursorX)
+    }
 }

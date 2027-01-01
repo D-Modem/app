@@ -182,6 +182,7 @@ yet. When you do this, update the table.
 
 **DEC**
 - No locator (DECELR), and no answerback message.
+- No local editing and no block transmission (the edit mode of the VT340).
 
 **iOS**
 - The code that draws pictures and images is written, but we did not

@@ -173,4 +173,20 @@ class DecLevelTest {
         assertEquals("KP", KeyBars.nextLabel(KeyBars.DEC, 1))
         assertEquals("ABC", KeyBars.nextLabel(KeyBars.DEC, 2))
     }
+
+    /** auto print at a wrap, the print extent (DECPEX), the form feed (DECPFF), print display and print all pages */
+    @Test
+    fun printFunctions() {
+        val t = term(TerminalProfiles.VT340, 4, 3)
+        t.send("\u001b[?5iabcdef\r\n\u001b[?4igh\r")
+        assertEquals("abcd\nef\n", printed.toString())
+        printed.setLength(0)
+        t.send("\u001b[2;3r\u001b[i\u001b[?18h\u001b[?19l\u001b[i\u001b[?10i")
+        assertEquals("abcd\nef\ngh\nef\ngh\n\u000cabcd\nef\ngh\n\u000c", printed.toString())
+        t.send("\u001b[?18\$p\u001b[?19\$p")
+        assertEquals("\u001b[?18;1\$y\u001b[?19;2\$y", replies.toString())
+        val pages = term(TerminalProfiles.VT420, 4, 2)
+        pages.send("one\u001b[2 P\u001b[Htwo\u001b[?11i")
+        assertEquals("one\n\ntwo\n\n", printed.toString())
+    }
 }

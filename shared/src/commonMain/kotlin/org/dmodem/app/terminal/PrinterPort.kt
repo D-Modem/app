@@ -19,6 +19,10 @@ internal class PrinterPort(
         private set
     /** auto print: each line printed as a line feed leaves it */
     var auto = false
+    /** a form feed after each page printed (DECPFF) */
+    var formFeed = false
+    /** print page prints only the scrolling region (DECPEX reset) */
+    var regionOnly = false
 
     private val buf = StringBuilder()
     private val longest = ends.maxOf { it.length }
@@ -56,17 +60,35 @@ internal class PrinterPort(
         t.listener?.onPrint(t.line(y).text() + "\n")
     }
 
-    /** the whole screen printed */
-    fun printScreen() {
+    /** [lines] printed as a page */
+    private fun printLines(lines: List<Line>) {
         val sb = StringBuilder()
-        for (y in 0 until t.rows) sb.append(t.line(y).text()).append('\n')
+        for (l in lines) sb.append(l.text()).append('\n')
+        if (formFeed) sb.append('\u000c')
         t.listener?.onPrint(sb.toString())
+    }
+
+    /** the whole screen printed, whatever [regionOnly] is */
+    fun printScreen() {
+        printLines((0 until t.rows).map { t.line(it) })
+    }
+
+    /** the screen printed, or the scrolling region of it ([regionOnly]) */
+    fun printPage() {
+        if (regionOnly) printLines((t.top..t.bottom).map { t.line(it) }) else printScreen()
+    }
+
+    /** each page that was used printed, in order */
+    fun printAllPages() {
+        t.usedPages().forEach { printLines(it) }
     }
 
     /** the port as at power-up: no controller or auto print, nothing held */
     fun reset() {
         controller = false
         auto = false
+        formFeed = false
+        regionOnly = false
         buf.setLength(0)
     }
 }
