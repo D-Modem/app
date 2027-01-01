@@ -580,13 +580,10 @@ class TerminalEmulator(
         pendingWrap = false
     }
 
-    /** the cursor back one (a wrap pending: only that undone) */
+    /** the cursor back one (also from a full line's last column, as on a DEC terminal and xterm) */
     internal fun backspace() {
-        if (pendingWrap) {
-            pendingWrap = false
-        } else if (cursorX > 0) {
-            cursorX--
-        }
+        pendingWrap = false
+        if (cursorX > 0) cursorX--
     }
 
     /** LF: as [index] */
@@ -692,15 +689,16 @@ class TerminalEmulator(
         cursorPosition(0, 0)
     }
 
-    /** the cursor on [n] tab stops (the last column at most) */
+    /** the cursor on [n] tab stops (the last column at most; if it can't move, a pending wrap stays, as on a DEC terminal and xterm) */
     internal fun tab(n: Int) {
         val lc = lineWidth(cursorY)
+        val start = cursorX
         repeat(n) {
             var x = cursorX + 1
             while (x < lc - 1 && !tabs[x]) x++
             cursorX = x.coerceAtMost(lc - 1)
         }
-        pendingWrap = false
+        if (cursorX != start) pendingWrap = false
     }
 
     /** the cursor back [n] tab stops (the first column at least) */

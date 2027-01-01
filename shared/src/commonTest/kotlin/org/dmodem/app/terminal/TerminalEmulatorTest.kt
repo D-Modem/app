@@ -239,6 +239,25 @@ class TerminalEmulatorTest {
         assertEquals("a       d", t.row(0))
     }
 
+    /** BS and HT at the last column of a full line, compared with xterm */
+    @Test
+    fun backspaceAndTabAtTheRightMargin() {
+        /** checks the first two rows, [row0] and [row1], and the cursor at [x], [y] after [input] */
+        fun check(input: String, row0: String, row1: String, y: Int, x: Int) {
+            val t = term(10, 4)
+            t.send(input)
+            assertEquals(listOf(row0, row1, y, x), listOf(t.row(0), t.row(1), t.cursorY, t.cursorX), "after $input")
+        }
+        check("0123456789\b", "0123456789", "", 0, 8)
+        check("0123456789\b\b", "0123456789", "", 0, 7)
+        check("0123456789\b bZ", "01234567 b", "Z", 1, 1)
+        check("0123456789\b\b\t\tcZ", "012345678c", "Z", 1, 1)
+        check("0123456789\t", "0123456789", "", 0, 9)
+        check("0123456789\tX", "0123456789", "X", 1, 1)
+        check("0123456789\u001b[IX", "0123456789", "X", 1, 1)
+        check("01234567\tX", "01234567 X", "", 0, 9)
+    }
+
     /** REP repeats the last character, and insert mode pushes the line right */
     @Test
     fun repeatAndInsertMode() {
