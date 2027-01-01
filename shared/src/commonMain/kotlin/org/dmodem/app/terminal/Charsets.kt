@@ -51,7 +51,23 @@ object Cp437 {
 }
 
 /** octets to code points, in a set, across reads */
-class TermDecoder(var charset: TermCharset) {
+class TermDecoder(charset: TermCharset) {
+    /** the set the user chose */
+    private var userCharset = charset
+    /** the set the host chose over it (ISO 2022's ESC % @ and ESC % G), or null */
+    private var hostCharset: TermCharset? = null
+
+    /** the set in use; set: the user's choice, which ends the host's */
+    var charset: TermCharset
+        get() = hostCharset ?: userCharset
+        set(v) { userCharset = v; hostCharset = null }
+
+    /** the host's choice of [set] (null: back to the user's) */
+    internal fun hostSelect(set: TermCharset?) {
+        hostCharset = set
+        reset()
+    }
+
     fun interface Sink {
         /** a code point decoded */
         fun codePoint(cp: Int)

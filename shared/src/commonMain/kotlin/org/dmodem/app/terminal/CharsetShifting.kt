@@ -66,6 +66,13 @@ class CharsetShifting {
         gr = n
     }
 
+    /** the shifts as DECRSPS restores them: G[left] in GL, G[right] in GR, [next] the single shift's (-1 none) */
+    fun restoreShifts(left: Int, right: Int, next: Int) {
+        gl = left
+        gr = right
+        single = next
+    }
+
     /** a single shift: the next graphic character from G[n] (SS2, SS3) */
     fun singleShift(n: Int) {
         single = n

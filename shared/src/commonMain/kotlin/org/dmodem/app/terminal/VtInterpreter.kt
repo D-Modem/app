@@ -142,11 +142,18 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
                 0x85 -> { t.carriageReturn(); t.index() }
                 0x8d -> t.reverseIndex()
                 0x88 -> t.setTab()
+                0x96, 0x97 -> guardedArea(start = cp == 0x96)
             }
             return
         }
         val c = sets.map(cp, t.decoder.charset == TermCharset.LATIN1)
-        if (statusActive) t.statusLine.print(c, t.style) else t.print(c)
+        if (statusActive) {
+            t.statusLine.print(c, t.style)
+            return
+        }
+        // auto print: the line also leaves by a wrap
+        if (printer.auto && t.wrapsBefore(c)) printer.printLine(t.cursorY)
+        t.print(c)
     }
 
     /** a C0 control: ENQ's answerback, the bell, BS, HT, LF/VT/FF, CR, SO/SI, CAN/SUB, ESC */
@@ -194,6 +201,7 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
             'E' -> { t.carriageReturn(); t.index() }
             'M' -> t.reverseIndex()
             'H' -> t.setTab()
+            'V', 'W' -> guardedArea(start = cp == 'V'.code)
             'c' -> t.reset()
             // DECID: as DA1
             'Z' -> t.reply(profile.primaryDa)
@@ -217,6 +225,15 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
             'N' -> sets.singleShift(2)
             'O' -> sets.singleShift(3)
         }
+    }
+
+    /** whether guarded areas and ERM are known (a VT300's and later) */
+    private val hasGuardedAreas: Boolean get() = operatingLevel >= 3 && !xterm
+
+    /** SPA ([start]) or EPA: a guarded area's first or last character at the cursor */
+    private fun guardedArea(start: Boolean) {
+        if (!hasGuardedAreas) return
+        if (start) t.startGuardedArea() else t.endGuardedArea()
     }
 
     /** whether this terminal (at the level it works at) has [set] */
@@ -256,6 +273,11 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
                 '5' -> t.setLineSize(LineSize.SINGLE)
                 '6' -> t.setLineSize(LineSize.DOUBLE_WIDTH)
                 '8' -> t.alignmentTest()
+            }
+            // ISO 2022's coding systems: the 8-bit sets of G0 to G3, or UTF-8 (not where the profile fixes the set)
+            '%' -> if (profile.charset == null) when (cp.toChar()) {
+                '@' -> t.decoder.hostSelect(TermCharset.LATIN1)
+                'G' -> t.decoder.hostSelect(TermCharset.UTF8)
             }
         }
     }
@@ -359,6 +381,8 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
                     1 -> printer.printLine(t.cursorY)
                     4 -> printer.auto = false
                     5 -> printer.auto = true
+                    10 -> printer.printScreen()
+                    11 -> printer.printAllPages()
                 }
             }
             return
@@ -412,9 +436,10 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
             'D' -> t.moveCursor(t.cursorX - p(0, 1), t.cursorY)
             'E' -> t.moveCursor(0, t.cursorY + p(0, 1), clampToRegion = true)
             'F' -> t.moveCursor(0, t.cursorY - p(0, 1), clampToRegion = true)
-            'G', '`' -> t.moveCursor(p(0, 1) - 1, t.cursorY)
+            // (in origin mode they count from the margins, as CUP does)
+            'G', '`' -> t.cursorPosition(p(0, 1) - 1, reportedY)
             'H', 'f' -> t.cursorPosition(p(1, 1) - 1, p(0, 1) - 1)
-            'd' -> t.cursorPosition(t.cursorX, p(0, 1) - 1)
+            'd' -> t.cursorPosition(reportedX, p(0, 1) - 1)
             'I' -> t.tab(p(0, 1))
             'Z' -> t.backTab(p(0, 1))
             'J' -> t.eraseDisplay(p(0, 0))
@@ -436,10 +461,7 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
             'm' -> sgr()
             'n' -> when (p(0, 0)) {
                 5 -> t.reply("\u001b[0n")
-                6 -> {
-                    val y = if (t.originMode) t.cursorY - t.top else t.cursorY
-                    t.reply("\u001b[${y + 1};${minOf(t.cursorX, t.cols - 1) + 1}R")
-                }
+                6 -> t.reply("\u001b[${reportedY + 1};${reportedX + 1}R")
             }
             'c' -> if (p(0, 0) == 0) t.reply(profile.primaryDa)
             'r' -> t.setRegion(p(0, 1) - 1, p(1, t.rows) - 1)
@@ -453,13 +475,19 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
                 val n = params[i]
                 t.leds = if (n == 0) 0 else if (n in 1..4) t.leds or (1 shl (n - 1)) else t.leds
             }
-            // MC: print the screen (0), printer controller mode on (5) and off (4)
+            // MC: print the page (0), printer controller mode on (5) and off (4)
             'i' -> if (profile.has(VtFeature.PRINTER)) when (p(0, 0)) {
-                0 -> printer.printScreen()
+                0 -> printer.printPage()
                 5 -> printer.startController()
             }
         }
     }
+
+    /** the cursor's row as the host counts it: from the region's top in origin mode */
+    private val reportedY: Int get() = if (t.originMode) t.cursorY - t.top else t.cursorY
+
+    /** the cursor's column as the host counts it: from the left margin in origin mode */
+    private val reportedX: Int get() = if (t.originMode) t.cursorX - t.left else t.cursorX
 
     /** DEC private mode [m] set or reset (DECSET/DECRST) */
     private fun decMode(m: Int, on: Boolean) {
@@ -474,6 +502,9 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
             5 -> t.reverseVideo = on
             6 -> { t.originMode = on; t.cursorPosition(0, 0) }
             7 -> t.autowrap = on
+            // DECPFF and DECPEX (set: the whole page)
+            18 -> printer.formFeed = on
+            19 -> printer.regionOnly = !on
             25 -> t.cursorVisible = on
             80 -> if (profile.has(VtFeature.SIXEL)) t.sixelScrolling = !on
         }
@@ -511,6 +542,8 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
             5 -> b(t.reverseVideo)
             6 -> b(t.originMode)
             7 -> b(t.autowrap)
+            18 -> if (profile.has(VtFeature.PRINTER)) b(printer.formFeed) else 0
+            19 -> if (profile.has(VtFeature.PRINTER)) b(!printer.regionOnly) else 0
             25 -> b(t.cursorVisible)
             80 -> if (profile.has(VtFeature.SIXEL)) b(!t.sixelScrolling) else 0
             else -> 0
@@ -533,17 +566,19 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
         }
     }
 
-    /** DECRQM's answer for an ANSI mode (IRM 4, LNM 20): 1 set, 2 reset, 0 not one known */
+    /** DECRQM's answer for an ANSI mode (IRM 4, ERM 6, LNM 20): 1 set, 2 reset, 0 not one known */
     private fun ansiModeState(m: Int): Int = when (m) {
         4 -> if (t.insertMode) 1 else 2
+        6 -> if (!hasGuardedAreas) 0 else if (t.eraseProtected) 1 else 2
         20 -> if (t.newlineMode) 1 else 2
         else -> 0
     }
 
-    /** ANSI mode [m] set or reset: insert (4), newline (20) */
+    /** ANSI mode [m] set or reset: insert (4), erasure (6), newline (20) */
     private fun ansiMode(m: Int, on: Boolean) {
         when (m) {
             4 -> t.insertMode = on
+            6 -> if (hasGuardedAreas) t.eraseProtected = on
             20 -> t.newlineMode = on
         }
     }
@@ -768,8 +803,8 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
                 inRegis = true
                 (regis ?: Regis(t, registers).also { regis = it }).begin(p(0, 0))
             }
-            // DECRQSS (VT320 and later, xterm), XTGETTCAP: their text collected
-            final == 'q'.code && intermediate == '$'.code && (operatingLevel >= 3 || xterm) ||
+            // DECRQSS and DECRSPS (VT320 and later, xterm), XTGETTCAP: their text collected
+            (final == 'q'.code || final == 't'.code) && intermediate == '$'.code && (operatingLevel >= 3 || xterm) ||
                 final == 'q'.code && intermediate == '+'.code && xterm ||
                 // DECUDK (a VT220's), DECAUPSS (a VT320's)
                 final == '|'.code && intermediate == 0 && operatingLevel >= 2 ||
@@ -812,6 +847,7 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
             dcsText = null
             when (dcsKind) {
                 "\$q" -> statusString(q.toString())
+                "\$t" -> restorePresentation(dcsP0, q.toString())
                 "|" -> userKeys.load(dcsP0, dcsP1, q.toString())
                 "{" -> {
                     sets.soft.load(dcsParams, q.toString())
@@ -915,8 +951,7 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
     /** DSR with ?: the printer (15), the user-defined keys (25), the keyboard (26), the cursor with its page (6) */
     private fun decStatus(n: Int) {
         if (n == 6) {
-            val y = if (t.originMode) t.cursorY - t.top else t.cursorY
-            t.reply("\u001b[?${y + 1};${minOf(t.cursorX, t.cols - 1) + 1};${t.page + 1}R")
+            t.reply("\u001b[?${reportedY + 1};${reportedX + 1};${t.page + 1}R")
             return
         }
         if (operatingLevel < 2) return
@@ -946,8 +981,43 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
         val flag = bits(t.originMode, sets.single == 2, sets.single == 3, t.pendingWrap)
         val css = bits(sets.is96(0), sets.is96(1), sets.is96(2), sets.is96(3))
         val desig = (0..3).joinToString("") { sets.designator(it) }
-        val y = if (t.originMode) t.cursorY - t.top else t.cursorY
-        return "${y + 1};${minOf(t.cursorX, t.cols - 1) + 1};1;$rend;$att;$flag;${sets.gl};${sets.gr};$css;$desig"
+        return "${reportedY + 1};${reportedX + 1};1;$rend;$att;$flag;${sets.gl};${sets.gr};$css;$desig"
+    }
+
+    /** DECRSPS: the report [n] of DECRQPSR given back: the cursor (1) or the tab stops (2) */
+    private fun restorePresentation(n: Int, report: String) {
+        when (n) {
+            1 -> restoreCursorInformation(report)
+            2 -> t.setTabStops(report.split('/').mapNotNull { it.toIntOrNull()?.minus(1) })
+        }
+    }
+
+    /** a DECCIR [report]'s state taken on (one that isn't whole: ignored) */
+    private fun restoreCursorInformation(report: String) {
+        val f = report.split(';', limit = 10)
+        if (f.size < 10 || (3..5).any { f[it].length != 1 } || f[8].length != 1) return
+        val row = f[0].toIntOrNull() ?: return
+        val col = f[1].toIntOrNull() ?: return
+        val gl = f[6].toIntOrNull()?.takeIf { it in 0..3 } ?: return
+        val gr = f[7].toIntOrNull()?.takeIf { it in 0..3 } ?: return
+        /** whether bit [bit] of field [i]'s character is on */
+        fun on(i: Int, bit: Int) = f[i][0].code shr bit and 1 != 0
+
+        t.originMode = on(5, 0)
+        t.cursorPosition(col - 1, row - 1)
+        // (a wrap is pending only in the last column)
+        t.pendingWrap = on(5, 3) && t.cursorX == t.lineWidth(t.cursorY) - 1
+        var a = Style.attrs(t.style) and
+            (Style.BOLD or Style.ANY_UNDERLINE or Style.BLINK or Style.INVERSE or Style.PROTECTED).inv()
+        if (on(3, 0)) a = a or Style.BOLD
+        if (on(3, 1)) a = a or Style.UNDERLINE
+        if (on(3, 2)) a = a or Style.BLINK
+        if (on(3, 3)) a = a or Style.INVERSE
+        if (on(4, 0)) a = a or Style.PROTECTED
+        t.style = Style.withAttrs(t.style, a)
+        // the four designators, each with the intermediates it has
+        DESIGNATOR.findAll(f[9]).take(4).forEachIndexed { slot, d -> designate(slot, d.value, is96 = on(8, slot)) }
+        sets.restoreShifts(gl, gr, if (on(5, 1)) 2 else if (on(5, 2)) 3 else -1)
     }
 
     /** DECRQUPSS's answer: the preferred supplemental set (0 for a 94-character one, 1 for 96) and its designator */
@@ -1013,5 +1083,10 @@ open class VtInterpreter(t: TerminalEmulator, val profile: DecProfile) : Termina
         regis?.reset()
         inRegis = false
         state = State.GROUND
+    }
+
+    private companion object {
+        /** a character set's designator: up to two intermediates and a final */
+        val DESIGNATOR = Regex("[\\x20-\\x2f]{0,2}[\\x30-\\x7e]")
     }
 }

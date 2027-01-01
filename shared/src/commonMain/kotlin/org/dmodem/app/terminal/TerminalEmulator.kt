@@ -207,6 +207,10 @@ class TerminalEmulator(
         revision++
     }
 
+    /** the lines of each page that was used, in the pages' order (the one shown as the screen has it) */
+    internal fun usedPages(): List<List<Line>> =
+        (pages.keys + page).sorted().map { (if (it == page) screen else pages.getValue(it)).asList() }
+
     /** whether the cursor is between the left and right margins (always, without them) */
     internal val withinMargins: Boolean get() = cursorX in left..right
 
@@ -236,6 +240,7 @@ class TerminalEmulator(
             hostFont = null
             interpreter = v.interpreter(this)
             homeOnClear = v.homeOnClear
+            decoder.hostSelect(null)
             softReset()
             revision++
         }
@@ -481,6 +486,10 @@ class TerminalEmulator(
     // ------------------------------------------------------------------
     // the screen
 
+    /** whether [cp], printed now, would wrap to the next line first */
+    internal fun wrapsBefore(cp: Int): Boolean =
+        pendingWrap && autowrap && wrapLines && !joinNext && Wcwidth.width(cp) > 0
+
     /** a character written at the cursor (the interpreter's character sets already applied): combining, wrapping, insert mode and wide characters as they come, the cursor moved past it */
     internal fun print(cp: Int) {
         val w = if (cp < 0x300) 1 else Wcwidth.width(cp)
@@ -580,10 +589,10 @@ class TerminalEmulator(
         pendingWrap = false
     }
 
-    /** the cursor back one (also from a full line's last column, as on a DEC terminal and xterm) */
+    /** the cursor back one (also from a full line's last column, as on a DEC terminal and xterm); it stops at the left margin */
     internal fun backspace() {
         pendingWrap = false
-        if (cursorX > 0) cursorX--
+        if (cursorX > 0 && cursorX != left) cursorX--
     }
 
     /** LF: as [index] */
@@ -689,9 +698,10 @@ class TerminalEmulator(
         cursorPosition(0, 0)
     }
 
-    /** the cursor on [n] tab stops (the last column at most; if it can't move, a pending wrap stays, as on a DEC terminal and xterm) */
+    /** the cursor on [n] tab stops (the last column at most, or the right margin from within it; if it can't move, a pending wrap stays, as on a DEC terminal and xterm) */
     internal fun tab(n: Int) {
-        val lc = lineWidth(cursorY)
+        val width = lineWidth(cursorY)
+        val lc = if (cursorX <= right) minOf(width, right + 1) else width
         val start = cursorX
         repeat(n) {
             var x = cursorX + 1
@@ -701,12 +711,13 @@ class TerminalEmulator(
         if (cursorX != start) pendingWrap = false
     }
 
-    /** the cursor back [n] tab stops (the first column at least) */
+    /** the cursor back [n] tab stops (the first column at least, or in origin mode the left margin) */
     internal fun backTab(n: Int) {
+        val first = if (originMode) left else 0
         repeat(n) {
             var x = cursorX - 1
-            while (x > 0 && !tabs[x]) x--
-            cursorX = x.coerceAtLeast(0)
+            while (x > first && !tabs[x]) x--
+            cursorX = x.coerceAtLeast(first)
         }
         pendingWrap = false
     }
@@ -724,14 +735,42 @@ class TerminalEmulator(
     /** the columns with tab stops (from 0), for DECTABSR */
     internal fun tabStops(): List<Int> = tabs.indices.filter { tabs[it] }
 
+    /** the tab stops only at [columns] (from 0; those off the screen dropped), for DECRSPS */
+    internal fun setTabStops(columns: List<Int>) {
+        clearTabs()
+        for (x in columns) if (x in tabs.indices) tabs[x] = true
+    }
+
     /** TBC 3: every tab stop cleared */
     internal fun clearTabs() {
         tabs.fill(false)
     }
 
-    /** cells [from] until [to] of [l] erased in [e]: all of them, or (DECSED, DECSEL: [selective]) those DECSCA didn't protect */
+    /** ERM set: ED, EL and ECH erase the protected characters too (as at the start) */
+    internal var eraseProtected = true
+    /** where SPA began a guarded area, in cells from the top left, or -1 */
+    private var guardedFrom = -1
+
+    /** the cursor's place in cells from the top left */
+    private val cursorCell: Int get() = cursorY * cols + cursorX
+
+    /** SPA: a guarded area begins at the cursor */
+    internal fun startGuardedArea() {
+        guardedFrom = cursorCell
+    }
+
+    /** EPA: the guarded area ends at the cursor, its cells protected (the cursor's too) */
+    internal fun endGuardedArea() {
+        if (guardedFrom >= 0) for (i in guardedFrom..cursorCell) {
+            val styles = screen[i / cols].styles
+            styles[i % cols] = Style.withAttrs(styles[i % cols], Style.attrs(styles[i % cols]) or Style.PROTECTED)
+        }
+        guardedFrom = -1
+    }
+
+    /** cells [from] until [to] of [l] erased in [e]: all of them, or ([selective]: DECSED, DECSEL; or ERM reset) the unprotected ones */
     private fun erase(l: Line, from: Int, to: Int, e: Long, selective: Boolean) {
-        if (!selective) {
+        if (!selective && eraseProtected) {
             if (from <= 0 && to >= l.cols) l.blank(e) else l.clear(from, to, e)
             return
         }
@@ -777,7 +816,7 @@ class TerminalEmulator(
 
     /** ECH: [n] cells erased from the cursor */
     internal fun eraseChars(n: Int) {
-        screen[cursorY].clear(cursorX, cursorX + n, Style.erased(style))
+        erase(screen[cursorY], cursorX, cursorX + n, Style.erased(style), selective = false)
         pendingWrap = false
     }
 
@@ -870,6 +909,8 @@ class TerminalEmulator(
         autowrap = true
         originMode = false
         insertMode = false
+        eraseProtected = true
+        guardedFrom = -1
         top = 0
         bottom = rows - 1
         lrMargins = false
@@ -916,7 +957,7 @@ class TerminalEmulator(
         joinNext = false
         tabs = BooleanArray(cols) { it % 8 == 0 && it > 0 }
         interpreter.reset()
-        decoder.reset()
+        decoder.hostSelect(null)
         revision++
     }
 
@@ -947,6 +988,7 @@ class TerminalEmulator(
         statusLine.resize(cols)
         // (the pages not shown don't follow the size: they start again)
         pages.clear()
+        guardedFrom = -1
         lrMargins = false
         top = 0
         bottom = rows - 1
