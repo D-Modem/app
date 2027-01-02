@@ -7,7 +7,8 @@
 #   builds): the native library loads, binds and answers AT commands.
 #
 # release: the release APK and bundle (R8), signed with the release
-#   environment's key: main, v* tags and a manual run only, not a pull
+#   environment's key, and R8's keep rules checked
+#   (tools/jni_keep_check.py): main, v* tags and a manual run only, not a pull
 #   request (its R8 build is the slow one; build's debug APK is what a
 #   pull request is tried with).
 #
@@ -211,6 +212,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      # R8 must keep each NativeModem method that jni.cpp finds by name, or JNI_OnLoad fails
+      - name: R8 kept the JNI methods
+        run: python3 tools/jni_keep_check.py
 
       - name: The APK's signer
         if: ${{ env.ANDROID_KEYSTORE_FILE != '' }}

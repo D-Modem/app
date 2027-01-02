@@ -1,10 +1,10 @@
-# The native library registers NativeModem's natives by name and calls its
-# callbacks (app/src/main/cpp/jni.cpp): keep them as they are.
+# The native library registers NativeModem's natives by name and finds its
+# static on* callbacks by name (app/src/main/cpp/jni.cpp): keep them all as
+# they are. If R8 removes one, JNI_OnLoad fails and "Start modem" crashes.
+# tools/jni_keep_check.py examines this after each release build.
 -keep class org.dmodem.app.android.NativeModem {
     native <methods>;
-    static void onLog(java.lang.String);
-    static void onStatus(int, boolean, int, int);
-    static void onExit(int);
+    static void on*(...);
 }
 
 # SSH: libdmodem_ssh_jni's JNI functions are named after NativeSsh's natives

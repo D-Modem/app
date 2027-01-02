@@ -10,6 +10,7 @@
  *
  */
 
+#include <android/log.h>
 #include <jni.h>
 #include <linux/usbdevice_fs.h>
 #include <sys/ioctl.h>
@@ -263,6 +264,20 @@ const JNINativeMethod methods[] = {
 	{ "nativeHangup", "()Z", reinterpret_cast<void *>(native_hangup) },
 };
 
+/* the callbacks JNI_OnLoad looks up: NativeModem's static on* methods */
+struct Callback {
+	jmethodID *id;
+	const char *name;
+	const char *sig;
+};
+const Callback callbacks[] = {
+	{ &on_log, "onLog", "(Ljava/lang/String;)V" },
+	{ &on_status, "onStatus", "(IZII)V" },
+	{ &on_exit, "onExit", "(I)V" },
+	{ &on_line, "onLine", "(ZLjava/lang/String;I)V" },
+	{ &on_speaker, "onSpeaker", "(I)V" },
+};
+
 } // namespace
 
 /* the class, its callbacks and natives; the log to it */
@@ -279,14 +294,17 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM *jvm, void *)
 		return JNI_ERR;
 	cls = static_cast<jclass>(env->NewGlobalRef(c));
 	env->DeleteLocalRef(c);
-	on_log = env->GetStaticMethodID(cls, "onLog", "(Ljava/lang/String;)V");
-	on_status = env->GetStaticMethodID(cls, "onStatus", "(IZII)V");
-	on_exit = env->GetStaticMethodID(cls, "onExit", "(I)V");
-	on_line = env->GetStaticMethodID(cls, "onLine",
-					 "(ZLjava/lang/String;I)V");
-	on_speaker = env->GetStaticMethodID(cls, "onSpeaker", "(I)V");
-	if (!on_log || !on_status || !on_exit || !on_line || !on_speaker)
-		return JNI_ERR;
+	for (const Callback &cb : callbacks) {
+		*cb.id = env->GetStaticMethodID(cls, cb.name, cb.sig);
+		if (!*cb.id) {
+			/* (a release build's R8 took it out: proguard-rules.pro) */
+			env->ExceptionClear();
+			__android_log_print(ANDROID_LOG_ERROR, "dmodem_jni",
+					    "no callback %s%s in %s", cb.name,
+					    cb.sig, CLASS);
+			return JNI_ERR;
+		}
+	}
 	if (env->RegisterNatives(cls, methods,
 				 sizeof(methods) / sizeof(methods[0])) < 0)
 		return JNI_ERR;
